@@ -52,11 +52,12 @@ with sync_playwright() as p:
     page.get_by_role("button", name="사진", exact=True).click()
     page.get_by_alt_text("직접 촬영한 도시 장면").wait_for(timeout=20000)
     if "--photo-only" not in sys.argv:
-        page.get_by_placeholder("예: 정류장 옆에 사람이 쓰러져 있어요").fill(label)
+        page.locator(".reporter-details-top > button").first.click()
+        page.get_by_placeholder("예: 정문 안쪽 복도에 사람이 쓰러져 있어요").fill(label)
     with page.expect_response(
         lambda r: "/demo/intake" in r.url and r.request.method == "POST", timeout=20000
     ) as pending:
-        page.get_by_role("button", name="이 위치에서 신고하기", exact=True).click()
+        page.get_by_role("button", name="신고 보내기", exact=True).click()
     response = pending.value
     assert response.ok, response.text()
     report = response.json()

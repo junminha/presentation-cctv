@@ -38,7 +38,8 @@ with sync_playwright() as p:
     moved = api.get("/api/v1/demo/world").json()["player"]
     assert moved["z"] > -129, moved
     page.keyboard.press("Escape")
-    box = page.get_by_placeholder("예: 정류장 옆에 사람이 쓰러져 있어요")
+    page.locator(".reporter-details-top > button").first.click()
+    box = page.get_by_placeholder("예: 정문 안쪽 복도에 사람이 쓰러져 있어요")
     box.press_sequentially("wasd")
     page.wait_for_timeout(1200)
     stationary = api.get("/api/v1/demo/world").json()["player"]

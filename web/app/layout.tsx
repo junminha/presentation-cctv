@@ -11,7 +11,14 @@ const pretendard = localFont({
   weight: "45 920",
   display: "swap",
 });
-const plexMono = { variable: "" };
+const plexMono = localFont({
+  src: [
+    { path: "../public/fonts/IBMPlexMono_400Regular.ttf", weight: "400" },
+    { path: "../public/fonts/IBMPlexMono_500Medium.ttf", weight: "500" },
+  ],
+  variable: "--font-plex-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "SafeLink | 해온동 도시 탐험",
@@ -20,8 +27,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`${pretendard.variable} ${plexMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-chart text-ink">{children}</body>
+    <html
+      lang="ko"
+      className={`${pretendard.variable} ${plexMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col bg-chart text-ink">
+        {children}
+      </body>
     </html>
   );
 }

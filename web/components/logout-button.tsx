@@ -1,2 +1,16 @@
-import Link from 'next/link';
-export function LogoutButton(){return <div className="flex gap-3 text-sm"><Link href="/admin/live" target="_blank" className="text-tide">분석 로그</Link><Link href="/" target="_blank" className="text-tide">도시 열기</Link></div>}
+"use client";
+import { demoUi } from "@/lib/demo-ui-bindings";
+import { useRouter } from "next/navigation";
+
+export function LogoutButton() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      className="text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+      onClick={() => router.push(demoUi.exitPath)}
+    >
+      {demoUi.exitLabel}
+    </button>
+  );
+}

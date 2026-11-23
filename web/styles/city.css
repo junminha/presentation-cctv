@@ -5,7 +5,6 @@
   --demo-teal: #147d88;
   --demo-orange: #c65a16;
   --demo-red: #b93047;
-  --font-plex-mono: "JetBrains Mono", monospace;
 }
 .game-shell {
   position: fixed;

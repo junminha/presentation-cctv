@@ -46,13 +46,26 @@ with sync_playwright() as p:
     page.wait_for_function('typeof window.__demoCapture === "function"')
     reports = []
     for suffix in ["첫 번째 신고", "두 번째 신고"]:
-        page.get_by_placeholder("예: 정류장 옆에 사람이 쓰러져 있어요").fill(
+        if page.get_by_role(
+            "button", name="\ucc98\uc74c \ud654\uba74\uc73c\ub85c", exact=True
+        ).count():
+            page.get_by_role(
+                "button", name="\ucc98\uc74c \ud654\uba74\uc73c\ub85c", exact=True
+            ).click()
+        if (
+            page.locator(".reporter-details-top > button").first.get_attribute(
+                "aria-expanded"
+            )
+            == "false"
+        ):
+            page.locator(".reporter-details-top > button").first.click()
+        page.get_by_placeholder("예: 정문 안쪽 복도에 사람이 쓰러져 있어요").fill(
             label + " " + suffix
         )
         with page.expect_response(
             lambda r: "/demo/intake" in r.url and r.request.method == "POST"
         ) as pending:
-            page.get_by_role("button", name="이 위치에서 신고하기", exact=True).click()
+            page.get_by_role("button", name="신고 보내기", exact=True).click()
         assert pending.value.ok
         reports.append(pending.value.json()["report_id"])
     panel = page.locator(".presentation-panel")

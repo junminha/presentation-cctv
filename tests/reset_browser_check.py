@@ -48,11 +48,12 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto("http://127.0.0.1:4310", wait_until="networkidle", timeout=120000)
-    page.get_by_placeholder("예: 정류장 옆에 사람이 쓰러져 있어요").fill(label)
+    page.locator(".reporter-details-top > button").first.click()
+    page.get_by_placeholder("예: 정문 안쪽 복도에 사람이 쓰러져 있어요").fill(label)
     with page.expect_response(
         lambda r: "/demo/intake" in r.url and r.request.method == "POST"
     ) as pending:
-        page.get_by_role("button", name="이 위치에서 신고하기", exact=True).click()
+        page.get_by_role("button", name="신고 보내기", exact=True).click()
     report_id = pending.value.json()["report_id"]
     page.get_by_role("button", name="설정", exact=True).click()
     page.on("dialog", lambda dialog: dialog.accept())

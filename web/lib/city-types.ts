@@ -27,6 +27,7 @@ export type CityCamera = {
   range: number;
 };
 export type World = {
+  city_version?: string;
   generation: string;
   revision: number;
   seed: number;

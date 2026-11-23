@@ -2,11 +2,11 @@
 /* eslint-disable @next/next/no-img-element -- Photos use data URLs and authenticated evidence URLs, without image optimization. */
 import { useEffect, useRef, useState, useCallback } from "react";
 import { CityScene } from "./city-scene";
+import { ReporterPhone } from "./reporter-phone";
 import { CityMap } from "../map/city-map";
 import { api, bPath, type ReportSummary, type ReportDetail } from "@/lib/api";
 import { bootstrap, demoApi, getWorld } from "@/lib/demo-api";
 import { toGeo, fromGeo, type World, type Pose } from "@/lib/city-types";
-import scenarios from "../../../shared/scenarios.json";
 import "@/styles/city.css";
 
 const STAGES = [
@@ -31,8 +31,6 @@ const stageIndex = (stage: string) =>
             : stage?.includes("CANDIDATE") || stage?.includes("REQUIRED")
               ? 5
               : 0;
-const label = (type: string) =>
-  scenarios.find((s) => s.id === type)?.label || "확인 중";
 function Icon({ name }: { name: string }) {
   return (
     <svg
@@ -88,6 +86,8 @@ export default function Game() {
     [picked, setPicked] = useState<[number, number] | null>(null),
     [pickLocation, setPickLocation] = useState(false),
     [recording, setRecording] = useState(false);
+  const [audioRecording, setAudioRecording] = useState(false);
+  const [lastIntake, setLastIntake] = useState<ReportDetail | null>(null);
   const pose = useRef<Pose>({
     x: -185,
     y: 1.7,
@@ -116,6 +116,7 @@ export default function Game() {
       pose.current = { ...w.player };
       setShots([]);
       setSelected(null);
+      setLastIntake(null);
       selectedId.current = null;
       setPresentation(false);
       presentationQueue.current = [];
@@ -129,7 +130,8 @@ export default function Game() {
       setOverview(false);
       setPhoneTab("report");
     }
-    if (worldRef.current?.paused && !w.paused) setPresented(latestDetail.current);
+    if (worldRef.current?.paused && !w.paused)
+      setPresented(latestDetail.current);
     worldRef.current = w;
     setWorld(w);
   }, []);
@@ -245,8 +247,13 @@ export default function Game() {
     } else setPresentation(false);
   }, [receiveDetail]);
   useEffect(() => {
-    if (presentation && !world?.paused && elapsed >= 20 &&
-        (presented?.job.state === "completed" || presented?.job.state === "failed"))
+    if (
+      presentation &&
+      !world?.paused &&
+      elapsed >= 20 &&
+      (presented?.job.state === "completed" ||
+        presented?.job.state === "failed")
+    )
       finishPresentation();
   }, [presentation, elapsed, presented, world?.paused, finishPresentation]);
   const savePose = useCallback((p: Pose) => {
@@ -421,13 +428,20 @@ export default function Game() {
       rec.ondataavailable = (e) => pieces.push(e.data);
       rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        await register(new Blob(pieces, { type: rec.mimeType }), "audio", "");
-        setNotice(
-          "음성을 첨부했습니다. 내용을 글로 적으면 분석에 함께 반영됩니다.",
-        );
-        microphone.current = null;
+        try {
+          await register(new Blob(pieces, { type: rec.mimeType }), "audio", "");
+          setNotice(
+            "음성을 첨부했습니다. 내용을 글로 적으면 분석에 함께 반영됩니다.",
+          );
+        } catch (e) {
+          setNotice((e as Error).message);
+        } finally {
+          microphone.current = null;
+          setAudioRecording(false);
+        }
       };
       rec.start();
+      setAudioRecording(true);
       setNotice("녹음 중 · 다시 누르면 끝납니다.");
       setTimeout(() => {
         if (rec.state === "recording") rec.stop();
@@ -436,7 +450,7 @@ export default function Game() {
       setNotice("마이크 사용을 허용하거나 내용을 직접 입력해 주세요.");
     }
   }
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent, includeAttachments = true) {
     e.preventDefault();
     if (!world || busy) return;
     setBusy(true);
@@ -454,9 +468,11 @@ export default function Game() {
         longitude,
         radius_m: 100,
         occurred_at: occurred ? new Date(occurred).toISOString() : undefined,
-        capture_ids: shots.map((s) => s.capture_id),
+        capture_ids: includeAttachments ? shots.map((s) => s.capture_id) : [],
       });
       if (generation.current !== submittedGeneration) return;
+      setLastIntake(report);
+      setPhoneTab("sent");
       if (presentation && world.settings.automatic) {
         presentationQueue.current.push(report);
         setQueuedCount(presentationQueue.current.length);
@@ -535,8 +551,17 @@ export default function Game() {
       : mapOpen || settingsOpen
         ? "ui"
         : "walk";
-  const stage = visual ? Math.min(visual.job.state === "completed" || visual.job.state === "failed" ? 5 : stageIndex(visual.job.stage), Math.floor(elapsed / 2)) : 0;
-  const evidenceCamera = visual?.analysis?.cameras.find((c) => c.focus?.evidence?.length);
+  const stage = visual
+    ? Math.min(
+        visual.job.state === "completed" || visual.job.state === "failed"
+          ? 5
+          : stageIndex(visual.job.stage),
+        Math.floor(elapsed / 2),
+      )
+    : 0;
+  const evidenceCamera = visual?.analysis?.cameras.find(
+    (c) => c.focus?.evidence?.length,
+  );
   const evidenceFrame = evidenceCamera?.focus?.evidence?.[0];
   return (
     <main className="game-shell">
@@ -551,9 +576,8 @@ export default function Game() {
           radius={
             visual?.analysis?.search?.radius_m ||
             Number(
-              visual?.events
-                ?.filter((e) => e.type === "radius_expanded")
-                .at(-1)?.data.to,
+              visual?.events?.filter((e) => e.type === "radius_expanded").at(-1)
+                ?.data.to,
             ) ||
             100
           }
@@ -576,6 +600,9 @@ export default function Game() {
           </span>
           <a href="/admin" target="_blank" rel="noreferrer">
             관리자 화면
+          </a>
+          <a href="/admin/live" target="_blank" rel="noreferrer">
+            분석 로그
           </a>
           <button
             onClick={() => {
@@ -683,17 +710,26 @@ export default function Game() {
             <span>
               선정 CCTV{" "}
               <b>
-                {visual?.analysis?.selected_camera_ids?.join(", ") ||
-                  "탐색 중"}
+                {visual?.analysis?.selected_camera_ids?.join(", ") || "탐색 중"}
               </b>
             </span>
           </div>
-          {stage >= 4 && (evidenceFrame ? (
-            <figure className="presentation-evidence">
-              <img src={bPath(`/api/v1/admin/reports/${visual?.report_id}/artifacts/${evidenceFrame.path}`)} alt="선정 CCTV의 실제 도시 관찰 프레임" />
-              <figcaption>{evidenceCamera?.camera_id} · 저장한 CCTV 장면</figcaption>
-            </figure>
-          ) : <p>선정 CCTV의 증거 영상을 준비하고 있습니다.</p>)}
+          {stage >= 4 &&
+            (evidenceFrame ? (
+              <figure className="presentation-evidence">
+                <img
+                  src={bPath(
+                    `/api/v1/admin/reports/${visual?.report_id}/artifacts/${evidenceFrame.path}`,
+                  )}
+                  alt="선정 CCTV의 실제 도시 관찰 프레임"
+                />
+                <figcaption>
+                  {evidenceCamera?.camera_id} · 저장한 CCTV 장면
+                </figcaption>
+              </figure>
+            ) : (
+              <p>선정 CCTV의 증거 영상을 준비하고 있습니다.</p>
+            ))}
           {world.paused && <p>일시정지 중 · 재개하면 연출을 계속합니다.</p>}
           {queuedCount > 0 && <p>다음 신고 {queuedCount}건 대기</p>}
 
@@ -704,217 +740,37 @@ export default function Game() {
           </small>
         </section>
       )}
-      <aside className="report-phone" aria-label="시민 신고 휴대폰">
-        <div className="phone-status">
-          <span>SafeLink</span>
-          <span>● ▰</span>
-        </div>
-        <div className="phone-heading">
-          <div>
-            <span className="eyebrow">시민 안전 신고</span>
-            <h2>지금, 여기에서.</h2>
-          </div>
-          <span className="phone-beacon">
-            <Icon name="check" />
-          </span>
-        </div>
-        <div className="phone-tabs">
-          <button
-            className={phoneTab === "report" ? "active" : ""}
-            onClick={() => setPhoneTab("report")}
-          >
-            신고하기
-          </button>
-          <button
-            className={phoneTab === "mine" ? "active" : ""}
-            onClick={() => setPhoneTab("mine")}
-          >
-            내 신고 <span>{reports.length}</span>
-          </button>
-        </div>
-        <div className="phone-content">
-          {phoneTab === "report" ? (
-            <form id="citizen-report" onSubmit={submit}>
-              <div className="phone-location">
-                <Icon name="map" />
-                <div>
-                  <b>{picked ? "직접 선택한 위치" : "현재 내 위치"}</b>
-                  <small>
-                    해온동 · {Math.round(currentPoint[0])},{" "}
-                    {Math.round(currentPoint[1])}
-                  </small>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    document.exitPointerLock?.();
-                    setMapOpen(true);
-                    setPickLocation(true);
-                  }}
-                >
-                  수정
-                </button>
-              </div>
-              <label>
-                어떤 상황인가요?
-                <textarea
-                  placeholder="예: 정류장 옆에 사람이 쓰러져 있어요"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  maxLength={4000}
-                  rows={3}
-                />
-              </label>
-              <button
-                type="button"
-                className="dictate-button"
-                onClick={dictate}
-              >
-                말로 내용 입력
-              </button>
-              <label>
-                위치를 더 자세히
-                <input
-                  placeholder="가게 이름, 주변 표지 등"
-                  value={details}
-                  onChange={(e) => setDetails(e.target.value)}
-                  maxLength={1000}
-                />
-              </label>
-              <div className="phone-attachments">
-                <span>현장을 함께 보내기</span>
-                <div>
-                  <button type="button" onClick={photograph}>
-                    <Icon name="camera" />
-                    사진
-                  </button>
-                  <button
-                    type="button"
-                    onClick={recordVideo}
-                    disabled={recording}
-                  >
-                    {recording ? "촬영 중…" : "짧은 영상"}
-                  </button>
-                  <button type="button" onClick={recordAudio}>
-                    음성 녹음
-                  </button>
-                </div>
-              </div>
-              {shots.length > 0 && (
-                <div className="shot-list">
-                  {shots.map((s) => (
-                    <div key={s.capture_id}>
-                      {s.kind === "image" ? (
-                        <img alt="직접 촬영한 도시 장면" src={s.preview} />
-                      ) : s.kind === "video" ? (
-                        <video src={s.preview} controls />
-                      ) : (
-                        <span>음성 첨부</span>
-                      )}
-                      <button
-                        type="button"
-                        aria-label="첨부 삭제"
-                        onClick={() =>
-                          setShots((items) =>
-                            items.filter((x) => x.capture_id !== s.capture_id),
-                          )
-                        }
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <details className="phone-advanced">
-                <summary>발생 시각 지정</summary>
-                <label>
-                  언제 발생했나요?
-                  <input
-                    type="datetime-local"
-                    value={occurred}
-                    onChange={(e) => setOccurred(e.target.value)}
-                  />
-                </label>
-              </details>
-              <p className="phone-footnote">
-                내용을 적지 않아도 위치·사진으로 신고할 수 있어요.
-              </p>
-            </form>
-          ) : (
-            <div className="my-report-list">
-              {reports.length === 0 ? (
-                <p>
-                  아직 보낸 신고가 없습니다.
-                  <br />
-                  도시에서 발견한 문제를 알려 주세요.
-                </p>
-              ) : (
-                reports.map((r) => (
-                  <button
-                    key={r.report_id}
-                    disabled={presentation}
-                    onClick={async () => {
-                      selectedId.current = r.report_id;
-                      receiveDetail(
-                        await api<ReportDetail>(
-                          `/api/v1/admin/reports/${r.report_id}`,
-                        ),
-                      );
-                    }}
-                  >
-                    <span>
-                      {r.review?.closed_at
-                        ? "처리 완료"
-                        : r.job.state === "completed"
-                          ? "담당자 확인 대기"
-                          : r.job.state === "failed"
-                            ? "확인 필요"
-                            : "분석 중"}
-                    </span>
-                    <b>{r.description || "위치·첨부 신고"}</b>
-                    <small>
-                      {new Date(r.created_at).toLocaleTimeString("ko-KR")}
-                    </small>
-                  </button>
-                ))
-              )}
-            </div>
-          )}
-          {notice && (
-            <p className="phone-notice" role="status">
-              {notice}
-            </p>
-          )}
-          {selected?.job.state === "failed" && (
-            <p className="phone-notice error">{selected.job.error}</p>
-          )}
-          {selected?.analysis && (
-            <section className="phone-result">
-              <span className="eyebrow">최근 신고 결과</span>
-              <b>
-                {label(
-                  selected.analysis.classification?.incident_type || "OTHER",
-                )}
-              </b>
-              <p>{selected.analysis.summary?.recommended_next_step}</p>
-              <a
-                href={`/admin?report=${selected.report_id}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                관리자에서 근거 확인
-              </a>
-            </section>
-          )}
-        </div>
-        {phoneTab === "report" && <div className="phone-submit-footer">
-          <button form="citizen-report" className="report-submit" disabled={busy || world.paused}>
-            {busy ? "신고 접수 중…" : world.paused ? "도시를 재개하면 신고할 수 있어요" : "이 위치에서 신고하기"}
-          </button>
-        </div>}
-        <div className="phone-home-indicator" />
-      </aside>
+      <ReporterPhone
+        key={world.generation}
+        tab={phoneTab}
+        setTab={setPhoneTab}
+        point={currentPoint as [number, number]}
+        picked={Boolean(picked)}
+        onPoint={(x, z) => setPicked([x, z])}
+        description={description}
+        setDescription={setDescription}
+        details={details}
+        setDetails={setDetails}
+        occurred={occurred}
+        setOccurred={setOccurred}
+        shots={shots}
+        removeShot={(id) =>
+          setShots((items) => items.filter((x) => x.capture_id !== id))
+        }
+        photograph={photograph}
+        recordVideo={recordVideo}
+        recordAudio={recordAudio}
+        dictate={dictate}
+        recording={recording}
+        audioRecording={audioRecording}
+        busy={busy}
+        paused={world.paused}
+        submit={submit}
+        reports={reports}
+        selected={selected}
+        submitted={lastIntake}
+        notice={notice}
+      />
       <footer className="game-footer">
         <span>
           <i /> 해온동 · 생활안전 시연

@@ -76,67 +76,9 @@ types = [
     ),
 ]
 zones = ["해안시장", "바다마을", "중앙정류장", "등대상가", "해안공원"]
-city = {
-    "version": "1.0",
-    "name": "해온동",
-    "width": 480,
-    "height": 400,
-    "scale": 1,
-    "roads_x": [-195, -117, -39, 39, 117, 195],
-    "roads_z": [-156, -78, 0, 78, 156],
-    "zones": zones,
-    "buildings": [],
-    "anchors": [],
-    "cameras": [],
-    "blocks": [],
-}
-for col in range(5):
-    for row in range(4):
-        cx, cz = (col - 2) * 78, (row - 1.5) * 78
-        i = col * 4 + row
-        city["blocks"].append({"x": cx, "z": cz, "zone": zones[col]})
-        for ox, oz, h in [
-            (14, 13, 12 + (i * 7) % 24),
-            (14, -16, 8 + (i * 5) % 18),
-            (-14, 15, 9 + (i * 3) % 12),
-        ]:
-            city["buildings"].append(
-                {
-                    "x": cx + ox,
-                    "z": cz + oz,
-                    "w": 20,
-                    "d": 20,
-                    "h": h,
-                    "style": i % 4,
-                    "zone": zones[col],
-                }
-            )
-        for variant, offset in enumerate([-4, 4]):
-            city["anchors"].append(
-                {
-                    "id": f"anchor-{i}-{variant}",
-                    "cell": i,
-                    "zone": zones[col],
-                    "x": cx - 23 + offset,
-                    "z": cz - 24,
-                    "variant": variant,
-                }
-            )
-        x, z = cx - 34, cz + 1
-        city["cameras"].append(
-            {
-                "id": f"cam-{i+1:02d}",
-                "name": f"{zones[col]} {row+1}번 CCTV",
-                "zone": zones[col],
-                "x": x,
-                "y": 7,
-                "z": z,
-                "yaw": math.atan2(11, -25),
-                "pitch": -0.18,
-                "fov": 85,
-                "range": 160,
-            }
-        )
+from city_layout import build_layout
+
+city = build_layout(zones)
 (ROOT / "shared").mkdir(exist_ok=True)
 (ROOT / "shared/city.json").write_text(
     json.dumps(city, ensure_ascii=False, indent=2), encoding="utf-8"

@@ -1,8 +1,9 @@
 "use client";
-import { useMemo, createContext, useContext } from "react";
+import { useEffect, useMemo, createContext, useContext } from "react";
 import { Instances, Instance } from "@react-three/drei";
 import * as THREE from "three";
 import city from "../../../shared/city.json";
+import { LegacyCityWorld } from "./legacy-city-world";
 import type { World, Incident } from "@/lib/city-types";
 const BoxBatch = createContext(false);
 
@@ -228,7 +229,18 @@ function IncidentModel({ event, tick }: { event: Incident; tick: number }) {
     </group>
   );
 }
-export function CityWorld({
+export function CityWorld(props: {
+  snapshot: World;
+  atTick: number;
+  hideCameraId?: string;
+}) {
+  return props.snapshot.city_version === "1.0" ? (
+    <LegacyCityWorld {...props} />
+  ) : (
+    <ModernCityWorld {...props} />
+  );
+}
+function ModernCityWorld({
   snapshot,
   atTick,
   hideCameraId,
@@ -273,7 +285,7 @@ export function CityWorld({
         <Instances
           key={`${snapshot.generation}:${snapshot.revision}:${hideCameraId || "main"}`}
           frames={1}
-          limit={2500}
+          limit={6000}
           castShadow
           receiveShadow
         >
@@ -283,94 +295,20 @@ export function CityWorld({
             <Box p={[0, -0.55, 0]} s={[480, 1, 400]} c="#acbbc1" />
             <Box p={[0, -1.1, 0]} s={[492, 0.2, 412]} c="#19384A" />
             <Box p={[0, -0.25, 223]} s={[1300, 0.2, 70]} c="#80B0C0" />
-            {city.blocks.map((b, i) => (
-              <group key={i}>
-                <Box
-                  p={[b.x, 0.05, b.z]}
-                  s={[66, 0.18, 66]}
-                  c={i > 15 ? "#d0dcd0" : "#d6dcda"}
-                />
-                <Box
-                  p={[b.x - 23, 0.08, b.z - 23]}
-                  s={[17, 0.1, 19]}
-                  c="#e8ded0"
-                />
-              </group>
+            {city.parks.map((park) => (
+              <Park key={park.name} park={park} />
             ))}
-            {city.roads_x.map((x) => (
-              <group key={x}>
-                <Box p={[x, 0.02, 0]} s={[10, 0.03, 378]} c="#829098" />
-                {Array.from({ length: 38 }, (_, i) => (
-                  <Box
-                    key={i}
-                    p={[x, 0.05, i * 10 - 185]}
-                    s={[0.18, 0.015, 3]}
-                    c="#EAE6DA"
-                  />
-                ))}
-              </group>
+            {city.roads.map((road) => (
+              <Road key={road.id} road={road} />
             ))}
-            {city.roads_z.map((z) => (
-              <group key={z}>
-                <Box p={[0, 0.025, z]} s={[470, 0.03, 10]} c="#829098" />
-                {Array.from({ length: 45 }, (_, i) => (
-                  <Box
-                    key={i}
-                    p={[i * 10 - 225, 0.05, z]}
-                    s={[3, 0.015, 0.18]}
-                    c="#EAE6DA"
-                  />
-                ))}
-              </group>
+            {city.buildings.map((building, i) => (
+              <Building key={i} b={building} />
             ))}
-            {city.buildings.map((b, i) => (
-              <group key={i} position={[b.x, 0, b.z]}>
-                <Box
-                  p={[0, b.h / 2, 0]}
-                  s={[b.w, b.h, b.d]}
-                  c={["#E8ECE9", "#C3D0CF", "#E4D8C9", "#B9CAD2"][b.style]}
-                />
-                <Box
-                  p={[0, b.h + 0.22, 0]}
-                  s={[b.w + 1, 0.5, b.d + 1]}
-                  c="#eef1ed"
-                />
-                {Array.from({ length: Math.floor(b.h / 4) }, (_, j) => (
-                  <group key={j}>
-                    <Box
-                      p={[0, j * 4 + 3, -10.06]}
-                      s={[15, 1.8, 0.12]}
-                      c="#6F919F"
-                    />
-                    <Box
-                      p={[-10.06, j * 4 + 3, 0]}
-                      s={[0.12, 1.8, 15]}
-                      c="#6F919F"
-                    />
-                  </group>
-                ))}
-                <Box
-                  p={[0, 1.5, -10.2]}
-                  s={[17, 2.6, 0.3]}
-                  c={["#147D88", "#B26D50", "#D0A252", "#48697A"][b.style]}
-                />
-              </group>
+            {city.trees.map((tree, i) => (
+              <Tree key={i} x={tree.x} z={tree.z} />
             ))}
-            {city.blocks.map((b, i) => (
-              <group key={i}>
-                <Tree x={b.x - 25} z={b.z + 25} />
-                <Tree x={b.x + 26} z={b.z + 25} />
-                <Box
-                  p={[b.x - 22, 0.65, b.z + 11]}
-                  s={[3.6, 0.22, 1]}
-                  c="#987B5D"
-                />
-                <Box
-                  p={[b.x - 22, 1.15, b.z + 11.5]}
-                  s={[3.6, 0.75, 0.15]}
-                  c="#987B5D"
-                />
-              </group>
+            {city.landmarks.map((place) => (
+              <Landmark key={place.name} place={place} />
             ))}
             {snapshot.cameras
               .filter((c) => c.id !== hideCameraId)
@@ -396,6 +334,253 @@ export function CityWorld({
         </Instances>
       </BoxBatch.Provider>
     </>
+  );
+}
+type RoadData = (typeof city.roads)[number];
+type BuildingData = (typeof city.buildings)[number];
+function roadGeometry(road: RoadData, width: number) {
+  const vertices: number[] = [],
+    indices: number[] = [];
+  const points = road.points,
+    n = points.length,
+    closed = points[0].x === points[n - 1].x && points[0].z === points[n - 1].z;
+  points.forEach((p, i) => {
+    const prev = points[i === 0 && closed ? n - 2 : Math.max(0, i - 1)],
+      next = points[i === n - 1 && closed ? 1 : Math.min(n - 1, i + 1)];
+    const dx = next.x - prev.x,
+      dz = next.z - prev.z,
+      length = Math.hypot(dx, dz) || 1;
+    const nx = ((-dz / length) * width) / 2,
+      nz = ((dx / length) * width) / 2;
+    vertices.push(p.x + nx, 0, p.z + nz, p.x - nx, 0, p.z - nz);
+    if (i < n - 1) {
+      const j = i * 2;
+      indices.push(j, j + 2, j + 1, j + 2, j + 3, j + 1);
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(vertices, 3),
+  );
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+function Road({ road }: { road: RoadData }) {
+  const [curb, asphalt] = useMemo(
+    () => [
+      roadGeometry(road, road.width + 2.3),
+      roadGeometry(road, road.width),
+    ],
+    [road],
+  );
+  useEffect(
+    () => () => {
+      curb.dispose();
+      asphalt.dispose();
+    },
+    [curb, asphalt],
+  );
+  return (
+    <group>
+      <mesh geometry={curb} position-y={0.065} receiveShadow>
+        <meshLambertMaterial color="#d5d6ce" />
+      </mesh>
+      <mesh
+        geometry={asphalt}
+        position-y={
+          road.kind === "arterial"
+            ? 0.109
+            : road.kind === "street"
+              ? 0.106
+              : 0.103
+        }
+        receiveShadow
+      >
+        <meshLambertMaterial
+          color={road.kind === "alley" ? "#aaa99d" : "#879197"}
+        />
+      </mesh>
+      {road.points.slice(1).map((end, i) => {
+        const start = road.points[i],
+          dx = end.x - start.x,
+          dz = end.z - start.z,
+          length = Math.hypot(dx, dz),
+          rotation = Math.atan2(dx, dz);
+        return (
+          <group key={i}>
+            {road.kind === "arterial" && i % 2 === 0 && (
+              <Box
+                p={[(start.x + end.x) / 2, 0.123, (start.z + end.z) / 2]}
+                s={[0.16, 0.015, Math.min(3, length)]}
+                c="#f2e8c8"
+                rot={rotation}
+              />
+            )}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+function Building({ b }: { b: BuildingData }) {
+  const colors = ["#dfc5a8", "#d9d4c4", "#c5d5d9", "#d7dcdf", "#e4d5bd"];
+  const accents = ["#A45F43", "#5F8279", "#547D91", "#6A8397", "#C08C57"];
+  const rows = Math.floor(b.h / (b.kind === "apartment" ? 3.5 : 4));
+  return (
+    <group position={[b.x, 0, b.z]} rotation-y={b.rotation}>
+      <Box p={[0, b.h / 2, 0]} s={[b.w, b.h, b.d]} c={colors[b.style]} />
+      <Box
+        p={[0, b.h + 0.18, 0]}
+        s={[b.w + 0.6, 0.36, b.d + 0.6]}
+        c={b.roof === "pitched" ? "#a86d52" : "#e3e5dc"}
+      />
+      {b.roof === "pitched" && (
+        <mesh
+          position={[0, b.h + 2, 0]}
+          rotation-y={Math.PI / 4}
+          scale={[b.w / Math.SQRT2, 4, b.d / Math.SQRT2]}
+          castShadow
+        >
+          <coneGeometry args={[1, 1, 4]} />
+          <meshLambertMaterial
+            color={["#9B6E57", "#777F71", "#AE8F6D", "#966F65"][b.accent]}
+          />
+        </mesh>
+      )}
+      {Array.from({ length: rows }, (_, i) => (
+        <group key={i}>
+          <Box
+            p={[
+              0,
+              i * (b.kind === "apartment" ? 3.5 : 4) + 2.5,
+              -b.d / 2 - 0.05,
+            ]}
+            s={[b.w * 0.78, 1.25, 0.12]}
+            c={b.kind === "office" ? "#678F9F" : "#72909B"}
+          />
+          <Box
+            p={[
+              -b.w / 2 - 0.05,
+              i * (b.kind === "apartment" ? 3.5 : 4) + 2.5,
+              0,
+            ]}
+            s={[0.12, 1.25, b.d * 0.65]}
+            c="#7D969C"
+          />
+          {b.kind === "apartment" && (
+            <Box
+              p={[0, i * 3.5 + 1.65, -b.d / 2 - 0.5]}
+              s={[b.w + 0.5, 0.15, 1.1]}
+              c="#e7e7dd"
+            />
+          )}
+        </group>
+      ))}
+      <Box
+        p={[0, 1.35, -b.d / 2 - 0.12]}
+        s={[Math.min(b.w * 0.45, 4), 2.6, 0.2]}
+        c={accents[b.style]}
+      />
+      {(b.kind === "shop" || b.kind === "cafe") && (
+        <>
+          <Box
+            p={[0, 2.9, -b.d / 2 - 1.1]}
+            s={[b.w + 1, 0.3, 2.6]}
+            c={["#9E674F", "#607D6D", "#B39055", "#557E86"][b.accent]}
+          />
+          <Box
+            p={[0, 3.5, -b.d / 2 - 0.2]}
+            s={[b.w * 0.9, 0.8, 0.25]}
+            c="#f1e8d6"
+          />
+        </>
+      )}
+      {b.kind === "office" && (
+        <Box
+          p={[b.w * 0.22, b.h / 2, -b.d / 2 - 0.1]}
+          s={[1, b.h, 0.2]}
+          c="#31566C"
+        />
+      )}
+    </group>
+  );
+}
+function Park({ park }: { park: (typeof city.parks)[number] }) {
+  const shape = useMemo(() => {
+    const s = new THREE.Shape();
+    park.points.forEach((p, i) => {
+      if (i) s.lineTo(p[0], -p[1]);
+      else s.moveTo(p[0], -p[1]);
+    });
+    s.closePath();
+    return s;
+  }, [park]);
+  return (
+    <mesh rotation-x={-Math.PI / 2} position-y={0.025} receiveShadow>
+      <shapeGeometry args={[shape]} />
+      <meshLambertMaterial
+        color={park.kind === "park" ? "#a0b698" : "#d9cdb7"}
+      />
+    </mesh>
+  );
+}
+function Landmark({ place }: { place: (typeof city.landmarks)[number] }) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 64;
+    const c = canvas.getContext("2d")!;
+    c.fillStyle = "#f3eddf";
+    c.fillRect(0, 0, 256, 64);
+    c.fillStyle = "#334f58";
+    c.font = "bold 30px sans-serif";
+    c.textAlign = "center";
+    c.fillText(place.name, 128, 43);
+    return new THREE.CanvasTexture(canvas);
+  }, [place.name]);
+  return (
+    <group position={[place.x, 0, place.z]}>
+      <Box p={[0, 1.5, 0]} s={[0.18, 3, 0.18]} c="#667A76" />
+      <mesh position={[0, 3.2, 0]}>
+        <planeGeometry args={[7, 1.75]} />
+        <meshBasicMaterial map={texture} side={THREE.DoubleSide} />
+      </mesh>
+      {place.kind === "square" && (
+        <>
+          <Box p={[0, 0.45, 7]} s={[6, 0.9, 6]} c="#839FA0" />
+          <mesh position={[0, 0.96, 7]} rotation-x={-Math.PI / 2}>
+            <circleGeometry args={[2.4, 24]} />
+            <meshBasicMaterial color="#8EB9C4" />
+          </mesh>
+        </>
+      )}
+      {place.kind === "market" &&
+        [-8, 8].map((x) => (
+          <group key={x}>
+            <Box p={[x, 1, 4]} s={[4, 2, 2.4]} c="#d5ba8b" />
+            <Box
+              p={[x, 2.3, 4]}
+              s={[4.8, 0.3, 3.2]}
+              c={x < 0 ? "#9F6652" : "#5E8479"}
+            />
+          </group>
+        ))}
+      {place.kind === "mall" && (
+        <>
+          <Box p={[8, 0.2, 5]} s={[13, 0.25, 9]} c="#72818a" />
+          {[0, 1, 2].map((i) => (
+            <Box
+              key={i}
+              p={[4 + i * 4, 0.35, 5]}
+              s={[0.1, 0.03, 7]}
+              c="#e5dfc9"
+            />
+          ))}
+        </>
+      )}
+    </group>
   );
 }
 export { Human };

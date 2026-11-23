@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CITY = json.loads((ROOT / "shared/city.json").read_text(encoding="utf-8"))
+LEGACY_CITY = json.loads((ROOT / "shared/city-v1.json").read_text(encoding="utf-8"))
 SCENARIOS = json.loads((ROOT / "shared/scenarios.json").read_text(encoding="utf-8"))
 SCENARIO = {s["id"]: s for s in SCENARIOS}
 CAMERA_IDS = tuple(c["id"] for c in CITY["cameras"])
@@ -21,19 +22,25 @@ def local(latitude, longitude):
     ) * 111320
 
 
-def blocked(a, b):
-    for box in CITY["buildings"]:
+def blocked(a, b, city=None):
+    for box in (city or CITY)["buildings"]:
+        angle = box.get("rotation", 0)
+        c, s = math.cos(angle), math.sin(angle)
+
+        def transformed(p):
+            dx, dz = p["x"] - box["x"], p["z"] - box["z"]
+            return {"x": c * dx - s * dz, "z": s * dx + c * dz}
+
+        start, end = transformed(a), transformed(b)
         lo, hi = 0.0, 1.0
         for axis, half in [("x", box["w"] / 2), ("z", box["d"] / 2)]:
-            delta = b[axis] - a[axis]
+            delta = end[axis] - start[axis]
             if abs(delta) < 1e-8:
-                if not box[axis] - half <= a[axis] <= box[axis] + half:
+                if not -half <= start[axis] <= half:
                     lo = 2
                     break
             else:
-                x, y = (box[axis] - half - a[axis]) / delta, (
-                    box[axis] + half - a[axis]
-                ) / delta
+                x, y = (-half - start[axis]) / delta, (half - start[axis]) / delta
                 lo, hi = max(lo, min(x, y)), min(hi, max(x, y))
         if lo <= hi and hi > 0.02 and lo < 0.98:
             return True
@@ -63,7 +70,9 @@ def visible_incidents(view, world):
             distance < pose.get("range", view.get("range", 120))
             and abs(angle) < horizontal
             and abs(vertical) < vertical_half + 0.05
-            and not blocked(pose, p)
+            and not blocked(
+                pose, p, LEGACY_CITY if world.get("city_version") == "1.0" else CITY
+            )
         ):
             result.append({**event, "distance_m": round(distance, 2)})
     return result

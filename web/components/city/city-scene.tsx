@@ -29,6 +29,11 @@ function Controller({
   focusPoint?: { x: number; z: number } | null;
 }) {
   const { camera, gl, scene } = useThree();
+  useEffect(() => {
+    // R3F preserves an existing camera when Canvas camera options change.
+    camera.near = mode === "overview" || mode === "cinematic" ? 1 : 0.1;
+    camera.updateProjectionMatrix();
+  }, [camera, mode]);
   const keys = useRef(new Set<string>());
   const elapsed = useRef(0);
   const tick = useRef(world.tick);
@@ -136,17 +141,22 @@ function Controller({
       const length = Math.hypot(f, s) || 1;
       f /= length;
       s /= length;
-      const speed = Math.min(delta, 0.1) * 2.5;
+      const speed = Math.min(delta, 0.1) * 6.25;
       const nx = p.x + (Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) * speed,
         nz = p.z + (Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) * speed;
       const free = (x: number, z: number) =>
         Math.abs(x) < 233 &&
         Math.abs(z) < 189 &&
-        !city.buildings.some(
-          (b) =>
-            Math.abs(x - b.x) < b.w / 2 + 0.55 &&
-            Math.abs(z - b.z) < b.d / 2 + 0.55,
-        );
+        !city.buildings.some((b) => {
+          const c = Math.cos(b.rotation),
+            s = Math.sin(b.rotation),
+            dx = x - b.x,
+            dz = z - b.z;
+          return (
+            Math.abs(c * dx - s * dz) < b.w / 2 + 0.55 &&
+            Math.abs(s * dx + c * dz) < b.d / 2 + 0.55
+          );
+        });
       if (free(nx, p.z)) p.x = nx;
       if (free(p.x, nz)) p.z = nz;
     }
@@ -214,11 +224,22 @@ export function CityScene({
 }) {
   const high = world.settings.quality === "high";
   const [autoDpr, setAutoDpr] = useState(1);
-  const dpr = high ? 1.25 : world.settings.quality === "medium" ? .8 : world.settings.quality === "low" ? .5 : autoDpr;
+  const dpr = high
+    ? 1.25
+    : world.settings.quality === "medium"
+      ? 0.8
+      : world.settings.quality === "low"
+        ? 0.5
+        : autoDpr;
   return (
     <Canvas
       shadows={world.settings.quality === "high"}
-      camera={{ position: [-185, 1.7, -3], fov: 75, near: 0.1, far: 900 }}
+      camera={{
+        position: [-185, 1.7, -3],
+        fov: 75,
+        near: mode === "overview" || mode === "cinematic" ? 1 : 0.1,
+        far: 900,
+      }}
       dpr={dpr}
       gl={{
         antialias: true,
@@ -243,7 +264,9 @@ export function CityScene({
         onPose={onPose}
         focusPoint={focusPoint}
       />
-      {pose.current.view === "third" && mode === "walk" && <PlayerAvatar pose={pose} />}
+      {pose.current.view === "third" && mode === "walk" && (
+        <PlayerAvatar pose={pose} />
+      )}
       {mode === "overview" && (
         <>
           <OverviewCamera />
@@ -274,7 +297,11 @@ function PlayerAvatar({ pose }: { pose: MutableRefObject<Pose> }) {
     group.current.position.set(pose.current.x, 0, pose.current.z);
     group.current.rotation.y = pose.current.yaw;
   });
-  return <group ref={group}><Human color="#147D88" /></group>;
+  return (
+    <group ref={group}>
+      <Human color="#147D88" />
+    </group>
+  );
 }
 function OverviewCamera() {
   const { camera } = useThree();
@@ -284,7 +311,13 @@ function OverviewCamera() {
   }, [camera]);
   return null;
 }
-function AdaptiveQuality({ quality, onReduce }: { quality: string; onReduce: (dpr: number) => void }) {
+function AdaptiveQuality({
+  quality,
+  onReduce,
+}: {
+  quality: string;
+  onReduce: (dpr: number) => void;
+}) {
   const sample = useRef({ seconds: 0, frames: 0, reduced: false });
   useEffect(() => {
     sample.current = { seconds: 0, frames: 0, reduced: false };

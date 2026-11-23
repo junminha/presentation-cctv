@@ -12,7 +12,7 @@ import sqlite3
 import threading
 import time
 from uuid import uuid4
-from demo_catalog import CITY, SCENARIOS
+from demo_catalog import CITY, SCENARIOS, blocked
 
 
 def now():
@@ -84,6 +84,34 @@ class WorldStore:
             self.state = (
                 json.loads(row[0]) if row else generate_world(secrets.randbelow(2**31))
             )
+            if self.state.get("city_version") != CITY["version"]:
+                self.state["city_version"] = CITY["version"]
+                self.state["cameras"] = copy.deepcopy(CITY["cameras"])
+                pose = self.state["player"]
+
+                def free(point):
+                    return all(
+                        not blocked(
+                            {"x": point["x"] + dx, "z": point["z"] + dz},
+                            {"x": point["x"] + dx, "z": point["z"] + dz},
+                        )
+                        for dx, dz in (
+                            (0, 0),
+                            (0.6, 0.6),
+                            (0.6, -0.6),
+                            (-0.6, 0.6),
+                            (-0.6, -0.6),
+                        )
+                    )
+
+                if not free(pose):
+                    street = min(
+                        (p for r in CITY["roads"] for p in r["points"] if free(p)),
+                        key=lambda p: (p["x"] - pose["x"]) ** 2
+                        + (p["z"] - pose["z"]) ** 2,
+                    )
+                    pose.update(x=street["x"], z=street["z"])
+                self.state["revision"] += 1
             db.execute(
                 "UPDATE recording_spans SET end=? WHERE end IS NULL",
                 (self.state.get("at_utc", now()),),

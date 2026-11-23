@@ -20,7 +20,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto("http://127.0.0.1:4310", wait_until="networkidle", timeout=120000)
-    page.get_by_role("button", name="이 위치에서 신고하기", exact=True).wait_for(
+    page.get_by_role("button", name="신고 보내기", exact=True).wait_for(
         timeout=90000
     )
     page.wait_for_function('typeof window.__demoCapture === "function"', timeout=60000)
