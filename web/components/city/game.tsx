@@ -1,7 +1,8 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- Photos use data URLs and authenticated evidence URLs, without image optimization. */
 import { useEffect, useRef, useState, useCallback } from "react";
 import { CityScene } from "./city-scene";
+import { ReportPresentation } from "./report-presentation";
+import { reportStory } from "./report-storyboard";
 import { ReporterPhone } from "./reporter-phone";
 import { CityMap } from "../map/city-map";
 import { api, bPath, type ReportSummary, type ReportDetail } from "@/lib/api";
@@ -9,28 +10,6 @@ import { bootstrap, demoApi, getWorld } from "@/lib/demo-api";
 import { toGeo, fromGeo, type World, type Pose } from "@/lib/city-types";
 import "@/styles/city.css";
 
-const STAGES = [
-  "신고 접수",
-  "내용 분류",
-  "주변 CCTV 탐색",
-  "관련 장면 탐색",
-  "집중 분석",
-  "관제 결과",
-];
-const stageIndex = (stage: string) =>
-  stage === "CLASSIFIED"
-    ? 1
-    : stage === "CANDIDATES_FOUND"
-      ? 2
-      : stage === "SCANNING"
-        ? 3
-        : stage === "FOCUSED_ANALYSIS"
-          ? 4
-          : stage === "SUMMARIZING"
-            ? 5
-            : stage?.includes("CANDIDATE") || stage?.includes("REQUIRED")
-              ? 5
-              : 0;
 function Icon({ name }: { name: string }) {
   return (
     <svg
@@ -82,6 +61,7 @@ export default function Game() {
     [selected, setSelected] = useState<ReportDetail | null>(null),
     [presentation, setPresentation] = useState(false),
     [elapsed, setElapsed] = useState(0),
+    [storyStep, setStoryStep] = useState(0),
     [phoneTab, setPhoneTab] = useState("report"),
     [picked, setPicked] = useState<[number, number] | null>(null),
     [pickLocation, setPickLocation] = useState(false),
@@ -101,6 +81,10 @@ export default function Game() {
   const presentationQueue = useRef<ReportDetail[]>([]);
   const [queuedCount, setQueuedCount] = useState(0);
   const [presented, setPresented] = useState<ReportDetail | null>(null);
+  const storyboard = reportStory(presented);
+  const beat = storyboard.beats[storyStep] ?? storyboard.beats.at(-1)!;
+  const nextBeatReady = storyboard.beats[storyStep + 1]?.ready;
+  const feedCanvas = useRef<HTMLCanvasElement>(null);
   const latestDetail = useRef<ReportDetail | null>(null);
   const worldRef = useRef<World | null>(null);
   const microphone = useRef<MediaRecorder | null>(null);
@@ -119,6 +103,8 @@ export default function Game() {
       setLastIntake(null);
       selectedId.current = null;
       setPresentation(false);
+      setStoryStep(0);
+      setElapsed(0);
       presentationQueue.current = [];
       setQueuedCount(0);
       latestDetail.current = null;
@@ -207,7 +193,7 @@ export default function Game() {
     const focusable = () =>
       Array.from(
         dialog?.querySelectorAll<HTMLElement>(
-          "button,input,select,textarea,a[href]",
+          "button,input,select,textarea,a[href],[tabindex]:not([tabindex='-1'])",
         ) || [],
       ).filter((e) => !e.hasAttribute("disabled"));
     focusable()[0]?.focus();
@@ -233,9 +219,12 @@ export default function Game() {
   }, [mapOpen, settingsOpen]);
   useEffect(() => {
     if (!presentation || world?.paused) return;
-    const timer = setInterval(() => setElapsed((v) => v + 1), 1000);
+    const timer = setInterval(
+      () => setElapsed((v) => Math.min(v + 0.25, beat.seconds)),
+      250,
+    );
     return () => clearInterval(timer);
-  }, [presentation, world?.paused]);
+  }, [presentation, world?.paused, beat.seconds]);
   const finishPresentation = useCallback(() => {
     const next = presentationQueue.current.shift();
     setQueuedCount(presentationQueue.current.length);
@@ -243,19 +232,29 @@ export default function Game() {
       selectedId.current = next.report_id;
       receiveDetail(next);
       setPresented(next);
+      setStoryStep(0);
       setElapsed(0);
     } else setPresentation(false);
   }, [receiveDetail]);
   useEffect(() => {
-    if (
-      presentation &&
-      !world?.paused &&
-      elapsed >= 20 &&
-      (presented?.job.state === "completed" ||
-        presented?.job.state === "failed")
-    )
-      finishPresentation();
-  }, [presentation, elapsed, presented, world?.paused, finishPresentation]);
+    if (!presentation || world?.paused || elapsed < beat.seconds) return;
+    const advance = window.setTimeout(() => {
+      if (beat.phase === "observe") finishPresentation();
+      else if (nextBeatReady) {
+        setStoryStep((step) => step + 1);
+        setElapsed(0);
+      }
+    }, 0);
+    return () => window.clearTimeout(advance);
+  }, [
+    presentation,
+    world?.paused,
+    elapsed,
+    beat.seconds,
+    beat.phase,
+    nextBeatReady,
+    finishPresentation,
+  ]);
   const savePose = useCallback((p: Pose) => {
     if (worldRef.current)
       demoApi("player", "PATCH", {
@@ -480,6 +479,7 @@ export default function Game() {
         selectedId.current = report.report_id;
         receiveDetail(report);
         setPresented(report);
+        setStoryStep(0);
         setElapsed(0);
         setPresentation(world.settings.automatic);
       }
@@ -551,18 +551,39 @@ export default function Game() {
       : mapOpen || settingsOpen
         ? "ui"
         : "walk";
-  const stage = visual
-    ? Math.min(
-        visual.job.state === "completed" || visual.job.state === "failed"
-          ? 5
-          : stageIndex(visual.job.stage),
-        Math.floor(elapsed / 2),
-      )
-    : 0;
-  const evidenceCamera = visual?.analysis?.cameras.find(
-    (c) => c.focus?.evidence?.length,
+  const candidateIds = new Set(
+    storyboard.candidates
+      .filter((candidate) => candidate.distance_m <= beat.radius)
+      .map((candidate) => candidate.camera_id),
   );
-  const evidenceFrame = evidenceCamera?.focus?.evidence?.[0];
+  const visibleCameras = world.cameras.filter((camera) =>
+    candidateIds.has(camera.id),
+  );
+  const scanning = beat.phase === "scan" || beat.phase === "rank";
+  const channels = scanning
+    ? visibleCameras
+    : beat.phase === "focus"
+      ? visibleCameras.filter((camera) => storyboard.chosen.includes(camera.id))
+      : [];
+  const incident = world.incidents.find(
+    (event) => event.id === visual?.analysis?.decision?.linked_incident_id,
+  );
+  const shot = {
+    phase: beat.phase,
+    radius: beat.radius,
+    cameras: visibleCameras,
+    chosen:
+      beat.phase === "rank" || beat.phase === "focus" ? storyboard.chosen : [],
+    incident: incident?.position,
+    reportText: visual?.description ?? "",
+    feed: channels.length
+      ? {
+          channels,
+          fps: scanning ? storyboard.sampleFps : storyboard.focusFps,
+          output: feedCanvas,
+        }
+      : undefined,
+  };
   return (
     <main className="game-shell">
       <div className="game-canvas">
@@ -572,21 +593,7 @@ export default function Game() {
           mode={mode}
           onPose={savePose}
           focusPoint={focus}
-          phase={stage}
-          radius={
-            visual?.analysis?.search?.radius_m ||
-            Number(
-              visual?.events?.filter((e) => e.type === "radius_expanded").at(-1)
-                ?.data.to,
-            ) ||
-            100
-          }
-          chosen={
-            visual?.analysis?.selected_camera_ids ||
-            (visual?.events?.find((e) => e.type === "focus_selection")?.data
-              .selected_ids as string[]) ||
-            []
-          }
+          story={presentation ? shot : undefined}
         />
       </div>
       <header className="game-topbar">
@@ -643,9 +650,11 @@ export default function Game() {
           </div>
         </aside>
       )}
-      <div className="crosshair" aria-hidden="true">
-        ＋
-      </div>
+      {!presentation && (
+        <div className="crosshair" aria-hidden="true">
+          ＋
+        </div>
+      )}
       {world.settings.minimap && !mapOpen && !presentation && (
         <aside className="mini-map">
           <CityMap
@@ -667,84 +676,31 @@ export default function Game() {
         </aside>
       )}
       {presentation && (
-        <section className="presentation-panel" aria-live="polite">
-          <div className="eyebrow">신고가 관제로 이어지는 과정</div>
-          <h2>{STAGES[stage]}</h2>
-          <button
-            className="quiet-button"
-            onClick={() => {
-              finishPresentation();
-              demoApi(
-                `reports/${selected?.report_id}/presentation/skip`,
+        <ReportPresentation
+          report={presented}
+          beat={beat}
+          story={storyboard}
+          paused={world.paused}
+          queued={queuedCount}
+          feed={feedCanvas}
+          showingFeed={channels.length > 0}
+          onSkip={() => {
+            if (presented)
+              void demoApi(
+                `reports/${presented.report_id}/presentation/skip`,
                 "POST",
                 { generation: world.generation },
               ).catch(() => {});
-            }}
-          >
-            연출 건너뛰기
-          </button>
-          <p>
-            {visual?.description || "위치와 촬영 자료를 확인하고 있습니다."}
-          </p>
-          <ol>
-            {STAGES.map((s, i) => (
-              <li
-                key={s}
-                className={i === stage ? "current" : i < stage ? "done" : ""}
-              >
-                <span>{i + 1}</span>
-                {s}
-              </li>
-            ))}
-          </ol>
-          <div className="presentation-numbers">
-            <span>
-              접수 위치{" "}
-              <b>
-                {Math.round(focus?.x || 0)}, {Math.round(focus?.z || 0)}
-              </b>
-            </span>
-            <span>
-              검색 반경 <b>{visual?.analysis?.search?.radius_m || 100}m</b>
-            </span>
-            <span>
-              선정 CCTV{" "}
-              <b>
-                {visual?.analysis?.selected_camera_ids?.join(", ") || "탐색 중"}
-              </b>
-            </span>
-          </div>
-          {stage >= 4 &&
-            (evidenceFrame ? (
-              <figure className="presentation-evidence">
-                <img
-                  src={bPath(
-                    `/api/v1/admin/reports/${visual?.report_id}/artifacts/${evidenceFrame.path}`,
-                  )}
-                  alt="선정 CCTV의 실제 도시 관찰 프레임"
-                />
-                <figcaption>
-                  {evidenceCamera?.camera_id} · 저장한 CCTV 장면
-                </figcaption>
-              </figure>
-            ) : (
-              <p>선정 CCTV의 증거 영상을 준비하고 있습니다.</p>
-            ))}
-          {world.paused && <p>일시정지 중 · 재개하면 연출을 계속합니다.</p>}
-          {queuedCount > 0 && <p>다음 신고 {queuedCount}건 대기</p>}
-
-          <small>
-            {selected?.job.state === "completed"
-              ? "결과와 증거 영상이 저장되었습니다."
-              : "증거 영상을 만드는 동안에도 연출을 건너뛸 수 있습니다."}
-          </small>
-        </section>
+            finishPresentation();
+          }}
+        />
       )}
       <ReporterPhone
         key={world.generation}
         tab={phoneTab}
         setTab={setPhoneTab}
         point={currentPoint as [number, number]}
+        player={world.player}
         picked={Boolean(picked)}
         onPoint={(x, z) => setPicked([x, z])}
         description={description}

@@ -2,11 +2,86 @@
 /* eslint-disable react-hooks/immutability -- R3F cameras and the shared pose ref use imperative frame updates. */
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Line, Html } from "@react-three/drei";
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type RefObject,
+} from "react";
 import * as THREE from "three";
 import city from "../../../shared/city.json";
-import type { Pose, World } from "@/lib/city-types";
+import type { CityCamera, Pose, World } from "@/lib/city-types";
 import { CityWorld, Human } from "./city-world";
+import { CctvPreview } from "./cctv-preview";
+import type { StoryPhase } from "./report-storyboard";
+
+type GroundPoint = { x: number; z: number };
+type StoryShot = {
+  phase: StoryPhase;
+  radius: number;
+  cameras: CityCamera[];
+  chosen: string[];
+  incident?: GroundPoint;
+  reportText: string;
+  feed?: {
+    channels: CityCamera[];
+    fps: number;
+    output: RefObject<HTMLCanvasElement | null>;
+  };
+};
+
+function framing(origin: GroundPoint, story: StoryShot, yaw: number) {
+  const { x, z } = origin;
+  if (story.phase === "report")
+    return [
+      [
+        x - Math.sin(yaw) * 15 + Math.cos(yaw) * 8,
+        12,
+        z - Math.cos(yaw) * 15 - Math.sin(yaw) * 8,
+      ],
+      [x + Math.sin(yaw) * 5, 1.5, z + Math.cos(yaw) * 5],
+      47,
+    ] as const;
+  if (story.phase === "radius") {
+    const radius = Math.min(story.radius, 330);
+    return [
+      [x + radius * 0.17, 52 + radius * 2, z + radius * 0.75],
+      [x, 0, z],
+      50,
+    ] as const;
+  }
+  const camera = story.cameras.find((item) => story.chosen.includes(item.id));
+  if (story.phase === "focus" && camera) {
+    const sx = Math.sin(camera.yaw),
+      sz = Math.cos(camera.yaw);
+    return [
+      [camera.x - sx * 20 + sz * 28, 40, camera.z - sz * 20 - sx * 28],
+      [camera.x + sx * 27, 2, camera.z + sz * 27],
+      48,
+    ] as const;
+  }
+  if (story.phase === "observe") {
+    const point = story.incident ?? origin;
+    return [
+      [point.x + 22, 25, point.z + 32],
+      [point.x, 1, point.z],
+      43,
+    ] as const;
+  }
+  const count = story.cameras.length + 1;
+  const cx = (x + story.cameras.reduce((total, c) => total + c.x, 0)) / count;
+  const cz = (z + story.cameras.reduce((total, c) => total + c.z, 0)) / count;
+  const scale = Math.max(48, Math.min(story.radius, 200));
+  return story.phase === "scan"
+    ? ([[cx - scale * 0.83, scale * 1.2, cz + scale], [cx, 0, cz], 53] as const)
+    : ([
+        [cx + scale * 0.64, scale * 0.96, cz + scale * 0.9],
+        [cx, 0, cz],
+        54,
+      ] as const);
+}
 
 declare global {
   interface Window {
@@ -21,17 +96,39 @@ function Controller({
   mode,
   onPose,
   focusPoint,
+  story,
 }: {
   world: World;
   pose: MutableRefObject<Pose>;
   mode: string;
   onPose: (p: Pose) => void;
-  focusPoint?: { x: number; z: number } | null;
+  focusPoint?: GroundPoint | null;
+  story?: StoryShot;
 }) {
-  const { camera, gl, scene } = useThree();
+  const { gl, scene } = useThree();
+  const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
+  const sceneLook = useRef(new THREE.Vector3());
+  const shotPosition = useRef(new THREE.Vector3());
+  const shotLook = useRef(new THREE.Vector3());
+  const stageStarted = useRef(false);
+  const reducedMotion = useRef(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      reducedMotion.current = query.matches;
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   useEffect(() => {
     // R3F preserves an existing camera when Canvas camera options change.
     camera.near = mode === "overview" || mode === "cinematic" ? 1 : 0.1;
+    if (mode !== "cinematic") {
+      camera.fov = 75;
+      camera.filmOffset = 0;
+      stageStarted.current = false;
+    }
     camera.updateProjectionMatrix();
   }, [camera, mode]);
   const keys = useRef(new Set<string>());
@@ -92,10 +189,15 @@ function Controller({
         1.7 + Math.sin(p.pitch) * 10,
         p.z + Math.cos(p.yaw) * Math.cos(p.pitch) * 10,
       );
-      gl.render(scene, shot);
-      const image = gl.domElement.toDataURL("image/jpeg", 0.9);
-      gl.render(scene, current);
-      return image;
+      const annotations = scene.getObjectByName("report-story-annotations");
+      if (annotations) annotations.visible = false;
+      try {
+        gl.render(scene, shot);
+        return gl.domElement.toDataURL("image/jpeg", 0.9);
+      } finally {
+        if (annotations) annotations.visible = true;
+        gl.render(scene, current);
+      }
     };
     return () => {
       clear();
@@ -120,14 +222,29 @@ function Controller({
     if (!world.paused) tick.current += Math.min(delta, 0.1);
     if (mode === "overview") return;
     const p = pose.current;
-    if (mode === "cinematic") {
+    if (mode === "cinematic" && story) {
       if (world.paused) return;
-      const goal = focusPoint || { x: p.x, z: p.z };
+      const [position, look, fov] = framing(focusPoint || p, story, p.yaw);
+      if (!stageStarted.current) {
+        camera
+          .getWorldDirection(sceneLook.current)
+          .multiplyScalar(18)
+          .add(camera.position);
+        stageStarted.current = true;
+      }
+      const blend = reducedMotion.current ? 1 : 1 - Math.exp(-delta * 3.2);
       camera.position.lerp(
-        new THREE.Vector3(goal.x + 75, 110, goal.z + 90),
-        Math.min(delta * 1.7, 1),
+        shotPosition.current.set(position[0], position[1], position[2]),
+        blend,
       );
-      camera.lookAt(goal.x, 0, goal.z);
+      sceneLook.current.lerp(
+        shotLook.current.set(look[0], look[1], look[2]),
+        blend,
+      );
+      camera.lookAt(sceneLook.current);
+      camera.fov = THREE.MathUtils.lerp(camera.fov, fov, blend);
+      camera.filmOffset = THREE.MathUtils.lerp(camera.filmOffset, -1.9, blend);
+      camera.updateProjectionMatrix();
       return;
     }
     if (
@@ -186,41 +303,20 @@ function Controller({
   });
   return null;
 }
-function AnimatedWorld({ world }: { world: World }) {
-  const time = useRef(world.tick);
-  const group = useRef<THREE.Group>(null);
-  useEffect(() => {
-    time.current = world.tick;
-  }, [world.tick]);
-  const [snapshot] = [world];
-  useFrame((_, d) => {
-    if (!world.paused) time.current += Math.min(d, 0.1);
-    if (group.current) group.current.position.y = 0;
-  });
-  return (
-    <group ref={group}>
-      <CityWorld snapshot={snapshot} atTick={world.tick} />
-    </group>
-  );
-}
 export function CityScene({
   world,
   pose,
   mode,
   onPose,
   focusPoint,
-  phase = 0,
-  radius = 100,
-  chosen = [],
+  story,
 }: {
   world: World;
   pose: MutableRefObject<Pose>;
   mode: string;
   onPose: (p: Pose) => void;
-  focusPoint?: { x: number; z: number } | null;
-  phase?: number;
-  radius?: number;
-  chosen?: string[];
+  focusPoint?: GroundPoint | null;
+  story?: StoryShot;
 }) {
   const high = world.settings.quality === "high";
   const [autoDpr, setAutoDpr] = useState(1);
@@ -255,7 +351,7 @@ export function CityScene({
         }
       }}
     >
-      <AnimatedWorld world={world} />
+      <CityWorld snapshot={world} atTick={world.tick} />
       <AdaptiveQuality quality={world.settings.quality} onReduce={setAutoDpr} />
       <Controller
         world={world}
@@ -263,6 +359,7 @@ export function CityScene({
         mode={mode}
         onPose={onPose}
         focusPoint={focusPoint}
+        story={story}
       />
       {pose.current.view === "third" && mode === "walk" && (
         <PlayerAvatar pose={pose} />
@@ -278,14 +375,11 @@ export function CityScene({
           />
         </>
       )}
-      {mode === "cinematic" && focusPoint && (
-        <ReportVisuals
-          world={world}
-          point={focusPoint}
-          phase={phase}
-          radius={radius}
-          chosen={chosen}
-        />
+      {mode === "cinematic" && focusPoint && story && (
+        <ReportVisuals point={focusPoint} story={story} />
+      )}
+      {mode === "cinematic" && story?.feed && (
+        <CctvPreview key={story.phase} {...story.feed} paused={world.paused} />
       )}
     </Canvas>
   );
@@ -344,91 +438,170 @@ function AdaptiveQuality({
   });
   return null;
 }
-function ReportVisuals({
-  world,
-  point,
-  phase,
-  radius,
-  chosen,
+
+function CameraSight({
+  channel,
+  active,
 }: {
-  world: World;
-  point: { x: number; z: number };
-  phase: number;
-  radius: number;
-  chosen: string[];
+  channel: CityCamera;
+  active: boolean;
 }) {
-  const ring = Array.from(
-    { length: 81 },
-    (_, i) =>
-      new THREE.Vector3(
-        point.x + Math.cos((i / 80) * Math.PI * 2) * radius,
-        0.4,
-        point.z + Math.sin((i / 80) * Math.PI * 2) * radius,
-      ),
-  );
-  const cameras = world.cameras.filter(
-    (c) => Math.hypot(c.x - point.x, c.z - point.z) <= radius,
-  );
+  const outline = useMemo(() => {
+    const half = THREE.MathUtils.degToRad(channel.fov / 2);
+    const distance = Math.min(channel.range, active ? 90 : 52);
+    return Array.from({ length: 19 }, (_, index) => {
+      const angle = channel.yaw + half * (index / 9 - 1);
+      return new THREE.Vector3(
+        channel.x + Math.sin(angle) * distance,
+        0.55,
+        channel.z + Math.cos(angle) * distance,
+      );
+    });
+  }, [channel, active]);
+  const ground = useMemo(() => {
+    const shape = new THREE.Shape().moveTo(channel.x, -channel.z);
+    outline.forEach((point) => shape.lineTo(point.x, -point.z));
+    return shape.closePath();
+  }, [channel, outline]);
+  const lens = new THREE.Vector3(channel.x, channel.y, channel.z);
+  const color = active ? "#dd751e" : "#267eae";
   return (
-    <group>
-      <mesh position={[point.x, 1.5, point.z]}>
-        <sphereGeometry args={[1.6, 16, 12]} />
-        <meshBasicMaterial color="#C65A16" />
-      </mesh>
-      <Html position={[point.x, 9, point.z]} center>
-        <div
-          style={{
-            background: "#19384A",
-            color: "white",
-            padding: "7px 12px",
-            fontSize: 13,
-            whiteSpace: "nowrap",
-            borderRadius: 4,
-          }}
-        >
-          신고 접수 지점
-        </div>
-      </Html>
-      {phase >= 2 && (
-        <Line
-          points={ring}
-          color="#C65A16"
-          lineWidth={2}
-          dashed
-          dashSize={5}
-          gapSize={3}
+    <>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.53}>
+        <shapeGeometry args={[ground]} />
+        <meshBasicMaterial
+          color={color}
+          opacity={active ? 0.24 : 0.12}
+          transparent
+          side={THREE.DoubleSide}
+          depthWrite={false}
         />
-      )}{" "}
-      {phase >= 3 &&
-        cameras.map((c) => (
-          <group key={c.id}>
-            <Line
-              points={[
-                [point.x, 0.8, point.z],
-                [c.x, 12, c.z],
-              ]}
-              color={chosen.includes(c.id) ? "#C65A16" : "#147D88"}
-              lineWidth={chosen.includes(c.id) ? 3 : 1.2}
-              transparent
-              opacity={chosen.includes(c.id) ? 1 : 0.55}
-            />
-            <Html position={[c.x, 16, c.z]} center>
-              <div
-                style={{
-                  padding: "4px 8px",
-                  background: chosen.includes(c.id) ? "#C65A16" : "#FAFCFD",
-                  color: chosen.includes(c.id) ? "white" : "#19384A",
-                  fontFamily: "monospace",
-                  fontSize: 12,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {c.id}
-                {chosen.includes(c.id) ? " · 집중 분석" : ""}
+      </mesh>
+      <Line
+        points={[lens, ...outline, lens]}
+        color={color}
+        transparent
+        opacity={active ? 0.88 : 0.46}
+        lineWidth={active ? 2.3 : 1.2}
+      />
+    </>
+  );
+}
+
+function ReportVisuals({
+  point,
+  story,
+}: {
+  point: GroundPoint;
+  story: StoryShot;
+}) {
+  const { phase, radius, cameras, chosen, incident, reportText } = story;
+  const ring = useMemo(
+    () =>
+      Array.from({ length: 99 }, (_, index) => {
+        const angle = (index * Math.PI * 2) / 98;
+        return new THREE.Vector3(
+          point.x + Math.sin(angle) * radius,
+          0.59,
+          point.z + Math.cos(angle) * radius,
+        );
+      }),
+    [point.x, point.z, radius],
+  );
+  const displayCameras =
+    phase === "focus"
+      ? cameras.filter((channel) => chosen.includes(channel.id))
+      : cameras;
+  const observation = phase === "observe" && incident;
+  return (
+    <group name="report-story-annotations">
+      {phase === "report" && (
+        <group position={[point.x, 0, point.z]}>
+          <Human color="#C4470A" />
+        </group>
+      )}
+      {phase !== "observe" && (
+        <>
+          <mesh position={[point.x, 0.57, point.z]} rotation-x={-Math.PI / 2}>
+            <ringGeometry args={[2.3, 3.1, 36]} />
+            <meshBasicMaterial color="#C4470A" side={THREE.DoubleSide} />
+          </mesh>
+          {phase === "report" && (
+            <Html
+              zIndexRange={[5, 0]}
+              position={[point.x, 4.6, point.z]}
+              center
+            >
+              <div className="story-scene-label story-speech">
+                {reportText || "신고 위치를 보냈어요"}
               </div>
             </Html>
-          </group>
-        ))}
+          )}
+          {phase !== "report" && (
+            <Line
+              points={ring}
+              color="#C4470A"
+              lineWidth={2.6}
+              dashed
+              dashSize={5}
+              gapSize={3}
+            />
+          )}
+        </>
+      )}
+      {phase !== "report" &&
+        phase !== "observe" &&
+        displayCameras.map((channel) => {
+          const active = phase !== "radius" && chosen.includes(channel.id);
+          return (
+            <group key={channel.id}>
+              <mesh position={[channel.x, 9, channel.z]}>
+                <sphereGeometry args={[active ? 1.7 : 1.15, 14, 10]} />
+                <meshBasicMaterial color={active ? "#dd751e" : "#267eae"} />
+              </mesh>
+              {(phase === "scan" || phase === "rank" || phase === "focus") && (
+                <>
+                  <CameraSight channel={channel} active={active} />
+                  <Line
+                    points={[
+                      [point.x, 1, point.z],
+                      [channel.x, 11, channel.z],
+                    ]}
+                    color={active ? "#dd751e" : "#267eae"}
+                    transparent
+                    opacity={active ? 0.95 : 0.45}
+                    lineWidth={active ? 2.8 : 1.2}
+                  />
+                </>
+              )}
+              <Html
+                zIndexRange={[5, 0]}
+                position={[channel.x, 14, channel.z]}
+                center
+              >
+                <span
+                  className={`story-scene-label${active ? " selected" : ""}`}
+                >
+                  {channel.id}
+                  {active && " · 집중"}
+                </span>
+              </Html>
+            </group>
+          );
+        })}
+      {observation && (
+        <group position={[observation.x, 0, observation.z]}>
+          <mesh rotation-x={-Math.PI / 2} position-y={0.58}>
+            <ringGeometry args={[3.8, 4.35, 44]} />
+            <meshBasicMaterial color="#C4470A" side={THREE.DoubleSide} />
+          </mesh>
+          <Html zIndexRange={[5, 0]} position={[0, 6, 0]} center>
+            <span className="story-scene-label selected">
+              CCTV에서 관찰한 지점
+            </span>
+          </Html>
+        </group>
+      )}
     </group>
   );
 }

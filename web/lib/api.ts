@@ -68,6 +68,7 @@ export type Review = {
 
 export type Evidence = { file: string; path?: string; timestamp_seconds: number; findings: string[] };
 export type VisionResult = {
+  clip_id?: string;
   observations: { finding: string; kind: string; timestamp_seconds: number | null; verified: boolean }[];
   evidence: Evidence[];
   relevance_score: number;

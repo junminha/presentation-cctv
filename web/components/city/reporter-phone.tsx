@@ -10,6 +10,7 @@ type Props = {
   tab: string;
   setTab: (tab: string) => void;
   point: [number, number];
+  player: { x: number; z: number };
   picked: boolean;
   onPoint: (x: number, z: number) => void;
   description: string;
@@ -492,11 +493,13 @@ export function ReporterPhone(p: Props) {
             </header>
             {p.tab === "location" ? (
               <div className="reporter-location">
-                <p>지도에서 신고 지점을 눌러 주세요.</p>
+                <p>지도를 움직여 핀을 사건 위치에 맞춰 주세요.</p>
                 <CityMap
                   dark
+                  centerPin
+                  radius={100}
                   selectedPoint={{ x: draftPoint[0], z: draftPoint[1] }}
-                  player={{ x: draftPoint[0], z: draftPoint[1] }}
+                  player={p.player}
                   onPick={(x, z) => setDraftPoint([x, z])}
                 />
                 <div className="reporter-location-dock">

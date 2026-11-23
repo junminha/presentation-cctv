@@ -1,6 +1,7 @@
 "use client";
 import { CityMap } from "./map/city-map";
 import { fromGeo, toGeo } from "@/lib/city-types";
+import { relevanceLabel } from "@/lib/labels";
 import type {
   ReportSummary,
   Camera,
@@ -29,8 +30,45 @@ export default function ChartMap(props: MapProps) {
   const chosen = props.draft
     ? point(...props.draft)
     : props.selected
-      ? point(props.selected.latitude, props.selected.longitude)
+      ? {
+          ...point(props.selected.latitude, props.selected.longitude),
+          id: props.selected.report_id,
+        }
       : null;
+  const recommendationRanks = new Map(
+    props.recommended?.map((entry, index) => [
+      entry.id,
+      { ...entry, rank: index + 1 },
+    ]),
+  );
+  const rankedCameras = props.selected
+    ? props.ranking.flatMap((row) => {
+        const camera = props.cameras.find(
+          (entry) => entry.id === row.camera_id,
+        );
+        if (!camera || camera.latitude === null || camera.longitude === null)
+          return [];
+        const recommendation = recommendationRanks.get(camera.id);
+        return [
+          {
+            ...point(camera.latitude, camera.longitude),
+            id: camera.id,
+            label: `${camera.id} · ${camera.name || camera.zone || "가상 CCTV"}`,
+            rank: recommendation?.rank,
+            chosen: props.selected!.selected_camera_ids.includes(camera.id),
+            details: [
+              ...new Set([
+                `신고 지점에서 ${Math.round(row.distance_m)}m`,
+                ...(row.rank_score === undefined
+                  ? []
+                  : [`관련도 ${relevanceLabel(row.rank_score)}`]),
+                ...(recommendation?.reasons ?? []),
+              ]),
+            ],
+          },
+        ];
+      })
+    : [];
   return (
     <div
       className="h-full min-h-[350px]"
@@ -43,7 +81,9 @@ export default function ChartMap(props: MapProps) {
           label: r.description,
         }))}
         selectedPoint={chosen}
+        fitReport={Boolean(props.selected && !props.draft)}
         radius={props.selected?.radius_m || 0}
+        rankedCameras={rankedCameras}
         onPick={props.picking ? (x, z) => props.onPick(toGeo(x, z)) : undefined}
         onSelect={props.onSelect}
       />

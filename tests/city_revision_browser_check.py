@@ -51,7 +51,9 @@ with sync_playwright() as p:
     )
     assert page.get_by_role("tab", name="내 신고", exact=True).count() == 1
     page.get_by_role("button", name="위치 수정", exact=True).click()
-    page.locator(".reporter-location svg").click(position={"x": 180, "y": 170})
+    page.locator(".reporter-location .city-map-layer").click(
+        position={"x": 180, "y": 170}
+    )
     page.get_by_role("button", name="이 위치 사용", exact=True).click()
     assert "지도에서 고친 위치" in page.locator(".reporter-place").inner_text()
     page.locator("canvas").click(position={"x": 650, "y": 400})

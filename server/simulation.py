@@ -252,6 +252,12 @@ class Pipeline:
             dict(camera_id=c["id"], distance_m=c["distance_m"], zone=c["zone"])
             for c in found
         ]
+        event(
+            report["report_id"],
+            "search_candidates",
+            "검색 반경과 후보 CCTV 확인",
+            {"attempts": attempts, "candidates": result["candidates"]},
+        )
         stage("CANDIDATES_FOUND", 0.24)
 
         def timeline(fps):
@@ -342,7 +348,21 @@ class Pipeline:
             report["report_id"],
             "focus_selection",
             "집중 분석 CCTV 선정",
-            {"selected_ids": result["selected_camera_ids"]},
+            {
+                "selected_ids": result["selected_camera_ids"],
+                "ranking": [
+                    {
+                        key: row[key]
+                        for key in (
+                            "camera_id",
+                            "distance_m",
+                            "event_score",
+                            "rank_score",
+                        )
+                    }
+                    for row in result["cameras"]
+                ],
+            },
         )
         stage("SCANNING", 0.4)
         stage("FOCUSED_ANALYSIS", 0.6)
@@ -380,6 +400,7 @@ class Pipeline:
                 ]
                 row["focus"] = focus
                 clip_id = uuid4().hex
+                focus["clip_id"] = clip_id
                 Path(self.settings.clips_dir).mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(
                     rendered["path"], Path(self.settings.clips_dir) / (clip_id + ".mp4")

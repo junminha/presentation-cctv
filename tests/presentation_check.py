@@ -97,10 +97,22 @@ with sync_playwright() as p:
     page.get_by_role("button", name="설정", exact=True).click()
     page.get_by_role("button", name="도시 탐험 재개", exact=True).click()
     page.get_by_role("button", name="닫기", exact=True).click()
-    image = page.get_by_alt_text("선정 CCTV의 실제 도시 관찰 프레임")
-    image.wait_for(timeout=30000)
+    for stage in ("radius", "scan", "rank", "focus", "observe"):
+        panel.locator(f'[data-stage="{stage}"]').wait_for(timeout=30000)
+        if stage in ("scan", "focus"):
+            page.wait_for_function(
+                'document.querySelector(".storyboard-feed canvas")?.dataset.camera',
+                timeout=10000,
+            )
+            assert page.locator(".storyboard-feed canvas").evaluate(
+                "c => { const ctx = c.getContext('2d'); return ctx.getImageData(240, 40, 1, 1).data[3] > 0; }"
+            )
+        if stage == "rank":
+            panel.get_by_role("table").wait_for()
+    video = page.get_by_label("선정 CCTV 녹화 영상", exact=True)
+    video.wait_for(timeout=30000)
     page.wait_for_function(
-        'document.querySelector(".presentation-evidence img")?.naturalWidth > 0'
+        'document.querySelector(".presentation-evidence video")?.currentTime > 0.2'
     )
     page.screenshot(path=str(root / "output/presentation-cctv-frame.png"))
     page.get_by_role("button", name="연출 건너뛰기", exact=True).click()
