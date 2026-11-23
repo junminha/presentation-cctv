@@ -39,13 +39,14 @@ def test_public_cctv_in_radius_is_counted_by_device_and_site(monkeypatch):
     assert '영상은 열람·분석하지 않습니다' in public['note']
 
 
-def test_real_catalog_answers_for_a_busan_point():
-    site = next(c for c in list_cameras(limit=25000)['cameras'] if '사거리' in c['name'])
-    report = {**REPORT, 'description': '', 'latitude': site['latitude'], 'longitude': site['longitude'], 'radius_m': 200}
-    public = guidance.nearby(report, 'OTHER', [], [])['public']
-    assert public['devices'] >= 1 and 1 <= public['sites'] <= public['devices']
-    assert public['recommended'][0]['distance_m'] < 1
-    assert set(public['purposes']) == {'생활방범'}
+def test_demo_excludes_external_public_camera_catalog():
+    assert list_cameras(limit=25000)['cameras'] == []
+    from demo_catalog import camera_rows,geo
+    lat,lng=geo(camera_rows()[0]['x'],camera_rows()[0]['z'])
+    report={**REPORT,'latitude':lat,'longitude':lng,'radius_m':200}
+    nearby=guidance.nearby(report,'OTHER',[],[{**c,'distance_m':0} for c in camera_rows()[:1]])
+    assert nearby['public']['devices']==1
+    assert nearby['public']['recommended'][0]['kind']=='webcam'
 
 
 def test_place_hints_and_report_terms():

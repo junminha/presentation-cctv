@@ -139,5 +139,5 @@ def load_settings():
                     tokens={token: {'role': 'admin', 'subject': 'local-demo'}},
                     clips_dir=runtime/'clips', attachments_dir=runtime/'attachments',
                     analysis_dir=runtime/'analysis',
-                    worker_enabled=True, auto_analyze=True,
+                    worker_enabled=True, auto_analyze=True, openai_model='simulation_rules', openai_transcription_model='browser',
                     admin_origins=('http://127.0.0.1:4310',))

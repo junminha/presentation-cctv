@@ -336,7 +336,7 @@ class Store:
             for field in ('online', 'recording', 'approved'):
                 camera[field] = bool(camera[field])
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(camera['synced_at'])).total_seconds()
-            camera['fresh'] = 0 <= age <= 60
+            camera['fresh'] = camera['id'] in DEMO_CAMERA_IDS or 0 <= age <= 60
             camera['demo_source'] = camera['id'] in DEMO_CAMERA_IDS
             result.append(camera)
         return result

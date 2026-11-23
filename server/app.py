@@ -21,23 +21,22 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.background import BackgroundTask
 
 from accounts import Accounts, RateLimit
-from adapter import Adapter, AdapterError
+from adapter import AdapterError
+from demo_runtime import DemoAdapter as Adapter, DemoClips as Clips, DemoVision as VisionEngine, DemoIntelligence as Intelligence, install_demo
 from attachments import LIMITS, Attachments, sniff
-from clips import Clips
 from exports import KST, build_manifest, report_package, reports_csv
 from evidence import (HEADERS, Evidence, analysis_busy, ensure_version, range_served, report_lock,
                       safe_path, verify_file)
 import dispatch
 import guidance
-from intelligence import Intelligence, local_classification
+from intelligence import local_classification
 from media import snapshot as capture_snapshot
 import media as media_tools
 from models import (AnalyzeInput, CameraId, CredentialsInput, DEMO_CAMERA_IDS, LocationInput, PasswordResetInput,
                     DispatchInput, PreserveInput, RadiusInput, ReportInput, ResponseLogInput, ReviewInput, Username, UtcDatetime, utc)
 from public_catalog import list_cameras as public_cameras
 from store import Store
-from vision import VisionEngine
-from worker import Pipeline, Worker
+from simulation import Pipeline, Worker
 
 ARTIFACT = r'^evidence-0[1-3]\.jpg$'
 TICKET_SECONDS = 30
@@ -52,6 +51,7 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         app.state.accounts = Accounts(app.state.store)
         with httpx.Client(timeout=10, follow_redirects=False, trust_env=False) as http:
             app.state.adapter = Adapter(settings, adapter_http if adapter_http is not None else http)
+            app.state.adapter.sync_store(app.state.store)
             folder = getattr(settings, 'clips_dir', runtime / 'clips')
             app.state.clips = Clips(folder, app.state.store, app.state.adapter)
             app.state.attachments = Attachments(getattr(settings, 'attachments_dir', runtime / 'attachments'),
@@ -72,6 +72,8 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
             finally:
                 if app.state.worker is not None:
                     app.state.worker.stop()
+                app.state.adapter.renderer.close()
+                app.state.adapter.world.close()
 
     app = FastAPI(title='CCTV B Central Server', version='0.2.0', lifespan=lifespan)
     tickets, ticket_lock = {}, threading.Lock()
@@ -149,7 +151,7 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
                 'current_report_id': app.state.worker.current if app.state.worker else None,
                 'auto_analyze': bool(getattr(settings, 'auto_analyze', False)),
                 'vision': vision_status, 'openai': app.state.intelligence.status(),
-                'adapter_configured': bool(settings.adapter_url and settings.adapter_token),
+                'adapter_configured': True,
                 'demo_camera_ids': list(DEMO_CAMERA_IDS)}
 
     def client_address(request):
@@ -340,7 +342,14 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
     @app.post('/api/v1/admin/reports/{report_id}/close')
     def close(report_id: str, payload: ReviewInput, identity: Annotated[dict, Depends(admin)]):
         find_report(report_id)
-        return app.state.store.review(report_id, 'close', identity['subject'], payload.note)
+        with app.state.adapter.world.lock:
+            detail = app.state.store.detail(report_id)
+            answer = app.state.store.review(report_id, 'close', identity['subject'], payload.note)
+            analysis = detail.get('analysis') or {}
+            incident = (analysis.get('decision') or {}).get('linked_incident_id')
+            if incident and analysis.get('generation') == app.state.adapter.world.load()['generation']:
+                app.state.adapter.world.resolve(report_id, incident, analysis['generation'])
+            return answer
 
     @app.get('/api/v1/admin/reports/{report_id}/evidence')
     def evidence_list(report_id: Annotated[str, Path(pattern=r'^[0-9a-f]{32}$')],
@@ -572,22 +581,12 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
             raise HTTPException(404, 'Camera not found')
         if camera_id not in DEMO_CAMERA_IDS or not camera['approved']:
             raise HTTPException(403, 'Live frames require one of the three approved demo webcams')
-        cached = snapshots.get(camera_id)
-        if cached is None or time.monotonic() - cached[0] > 2:
-            image = capture_snapshot(app.state.adapter.stream(camera_id), getattr(settings, 'rtsp_user', ''),
-                                     getattr(settings, 'rtsp_password', ''))
-            cached = snapshots[camera_id] = (time.monotonic(), image)
-        return Response(cached[1], media_type='image/jpeg', headers={'Cache-Control': 'no-store'})
+        image = app.state.adapter.renderer.snapshot(app.state.adapter.world.load()['generation'], camera_id)
+        return Response(image, media_type='image/jpeg', headers={'Cache-Control':'no-store'})
 
     @app.put('/api/v1/admin/cameras/{camera_id}/location', dependencies=[Depends(admin)])
     def locate(camera_id: CameraId, location: LocationInput):
-        if location.approved and camera_id not in DEMO_CAMERA_IDS:
-            if camera_id not in {row['id'] for row in app.state.store.cameras()}:
-                raise HTTPException(404, 'Camera not found')
-            raise HTTPException(403, 'Only the three demo webcam channels may be approved')
-        if not app.state.store.locate(camera_id, location):
-            raise HTTPException(404, 'Camera not found')
-        return {'camera_id': camera_id, **location.model_dump()}
+        raise HTTPException(403, 'Fixed virtual cameras cannot be edited')
 
     @app.get('/api/v1/admin/reports/{report_id}/candidates', dependencies=[Depends(admin)])
     def candidates(report_id: str):
@@ -639,4 +638,5 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         return FileResponse(path, media_type='video/mp4', filename=clip_id + '.mp4', content_disposition_type='inline',
                             headers=HEADERS)
 
+    install_demo(app, settings)
     return app

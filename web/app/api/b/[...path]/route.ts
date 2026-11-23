@@ -51,3 +51,5 @@ export const HEAD = forward;
 export const POST = forward;
 export const PUT = forward;
 export const DELETE = forward;
+
+export const PATCH = forward;

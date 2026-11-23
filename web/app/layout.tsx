@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono } from "next/font/google";
+import "@fontsource/do-hyeon/korean-400.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -10,10 +11,10 @@ const pretendard = localFont({
   weight: "45 920",
   display: "swap",
 });
-const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", weight: ["400", "500"], subsets: ["latin"] });
+const plexMono = { variable: "" };
 
 export const metadata: Metadata = {
-  title: "신고 기반 CCTV 관제",
+  title: "SafeLink | 해온동 도시 탐험",
   description: "시민 신고 기반 CCTV 선택적 AI 영상 분석 관리자 화면",
 };
 

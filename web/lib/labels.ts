@@ -56,4 +56,4 @@ export const kstTime = (value: string | null | undefined) => (value ? KST_TIME.f
 export const shortId = (id: string) => id.slice(0, 6).toUpperCase();
 export const sourceLabel = (source: string) => (source === "demo" ? "모의 신고" : "시민 신고");
 export const sourceLabelAI = (source: string | undefined) =>
-  !source ? "—" : source.startsWith("openai:") ? `OpenAI ${source.slice(7)}` : source === "local_keywords" ? "키워드 규칙" : source === "local_rules" ? "로컬 규칙" : source;
+  !source ? "—" : source === "simulation_rules" ? "도시 시연 규칙" : source.startsWith("openai:") ? `OpenAI ${source.slice(7)}` : source === "local_keywords" ? "키워드 규칙" : source === "local_rules" ? "로컬 규칙" : source;

@@ -164,3 +164,7 @@ if __name__ == '__main__':
         print(json.dumps(result['source']['quality'], ensure_ascii=False))
     else:
         print(json.dumps(list_cameras(limit=0), ensure_ascii=False))
+
+
+def list_cameras(bounds=None, limit=100, offset=0):
+    return {'cameras': [], 'total': 0, 'source': {'name': 'Virtual city', 'title': 'Virtual city'}, 'note': 'Virtual city cameras only'}

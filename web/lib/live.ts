@@ -6,7 +6,7 @@ import { api, type Camera, type ReportSummary } from "./api";
 export type Snapshot = { reports: ReportSummary[]; cameras: Camera[]; time: string; worker_running: boolean };
 export type LiveState = { snapshot: Snapshot | null; connection: "connecting" | "live" | "offline" };
 
-const WS_URL = process.env.NEXT_PUBLIC_B_WS_URL ?? "ws://127.0.0.1:8000/ws/v1/admin";
+const WS_URL = process.env.NEXT_PUBLIC_SAFELINK_DEMO_WS_URL ?? "ws://127.0.0.1:4311/ws/v1/admin";
 
 // One single-use ticket per connection; the admin token itself never reaches the browser.
 export function useLive(): LiveState {

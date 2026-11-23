@@ -129,7 +129,7 @@ export function ReportGuidance({ report, analysis, compact = false, events, onLo
                 <summary>CCTV 추천 목록</summary>
                 <p className="guidance-note">위치·이름 기준 상위 {nearby.public.recommended.length}곳 · 적합도는 영상 분석 신뢰도가 아닙니다.</p>
                 <table className="guidance-table">
-                  <caption className="sr-only">현재 반경 안 CCTV 추천(공개 CCTV·시연 CCTV)</caption>
+                  <caption className="sr-only">현재 반경 안 CCTV 추천(도시 CCTV·시연 CCTV)</caption>
                   <thead><tr><th scope="col">위치·정보</th><th scope="col">거리</th><th scope="col">적합도</th></tr></thead>
                   <tbody>{nearby.public.recommended.map((camera, rank) => (
                     <tr key={camera.id}>

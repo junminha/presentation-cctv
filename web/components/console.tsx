@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type Nearby, type ReportDetail } from "@/lib/api";
 import { useLive } from "@/lib/live";
 import { byUrgency } from "@/lib/urgent";
+import {DemoReportForm} from "./demo-report-form";
 import { ReportPanel } from "./report-panel";
 import { ReportQueue } from "./report-queue";
 import { UrgentBanner } from "./urgent-banner";
@@ -16,11 +17,15 @@ const ChartMap = dynamic(() => import("./chart-map"), {
 
 export function Console() {
   const { snapshot, connection } = useLive();
+  const [draft,setDraft]=useState<[number,number]|null>(null);
+  const [picking,setPicking]=useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ReportDetail | null>(null);
   const [showPublic, setShowPublic] = useState(true);
   const [publicCount, setPublicCount] = useState<{ shown: number; total: number } | null>(null);
 
+  useEffect(()=>{const id=new URLSearchParams(window.location.search).get('report');if(id)setSelectedId(id);},[]);
+  useEffect(()=>{if(snapshot&&selectedId&&!snapshot.reports.some(r=>r.report_id===selectedId)){setSelectedId(null);setDetail(null)}},[snapshot,selectedId]);
   const reports = useMemo(() => snapshot?.reports ?? [], [snapshot]);
   const cameras = snapshot?.cameras ?? [];
   const selected = reports.find((report) => report.report_id === selectedId) ?? null;
@@ -86,34 +91,36 @@ export function Console() {
           cameras={cameras}
           selected={mapSelected}
           ranking={currentAnalysis?.cameras ?? []}
-          draft={null}
-          picking={false}
+          draft={draft}
+          picking={picking}
           showPublic={showPublic}
-          onPick={() => {}}
+          onPick={setDraft}
           onSelect={select}
           onPublicCount={setPublicCount}
           recommended={recommended}
         />
+        <div className="absolute top-3 left-3 z-[500]"><button className="border border-rule bg-surface px-3 py-2 text-sm" onClick={()=>{setPicking(v=>!v);setDraft(null)}}>{picking?'취소':'모의 신고'}</button></div>
+        {picking&&draft&&<div className="absolute inset-y-14 right-3 z-[600] w-80 overflow-y-auto border border-rule bg-surface p-4"><DemoReportForm point={draft} onCancel={()=>{setPicking(false);setDraft(null)}} onCreated={id=>{select(id);setPicking(false);setDraft(null)}}/></div>}
         <div className="pointer-events-none absolute bottom-6 left-3 z-[500]">
           <div className="console-legend pointer-events-auto border border-rule bg-surface px-2 py-1.5 text-xs leading-[1.35]">
             <details open className="legend-toggle"><summary className="mb-0.5 font-medium">지도 범례</summary>
             <ul className="space-y-0.5 text-ink-soft">
               <li className="flex items-center gap-1.5"><span className="legend-report" aria-hidden />신고 지점과 검색 반경</li>
-              <li className="flex items-center gap-1.5"><span className="legend-webcam" aria-hidden />분석 승인된 시연 CCTV (cam-01~03, 흰 테두리)</li>
-              <li className="flex items-center gap-1.5"><span className="rec-num top shrink-0">1</span>선택한 신고의 추천 CCTV 순위 (공개 CCTV·시연 CCTV)</li>
+              <li className="flex items-center gap-1.5"><span className="legend-webcam" aria-hidden />분석 승인된 시연 CCTV (cam-01~20, 흰 테두리)</li>
+              <li className="flex items-center gap-1.5"><span className="rec-num top shrink-0">1</span>선택한 신고의 추천 CCTV 순위 (도시 CCTV·시연 CCTV)</li>
               <li className="flex items-center gap-1.5">
                 <span className="legend-public" aria-hidden />
                 <label className="flex items-center gap-1">
                   <input type="checkbox" className="h-3 w-3 shrink-0" checked={showPublic} onChange={(event) => setShowPublic(event.target.checked)} />
-                  공개 CCTV 위치 보기 (부산, 지도 표시 전용)
+                  도시 CCTV 위치 보기 (해온동, 지도 표시 전용)
                 </label>
               </li>
             </ul>
             {showPublic && publicCount && (
               <p className="mt-1 text-xs text-ink-soft">
-                {publicCount.total < 0 ? "지도를 더 확대하면 공개 CCTV가 보여요."
-                  : publicCount.total === 0 ? "이 화면 안에는 공개 CCTV가 없어요."
-                  : `공개 CCTV ${publicCount.shown.toLocaleString()}곳 표시 중${publicCount.total > publicCount.shown ? ` (전체 ${publicCount.total.toLocaleString()}곳 중)` : ""}`}
+                {publicCount.total < 0 ? "지도를 더 확대하면 도시 CCTV가 보여요."
+                  : publicCount.total === 0 ? "이 화면 안에는 도시 CCTV가 없어요."
+                  : `도시 CCTV ${publicCount.shown.toLocaleString()}곳 표시 중${publicCount.total > publicCount.shown ? ` (전체 ${publicCount.total.toLocaleString()}곳 중)` : ""}`}
               </p>
             )}
             </details>

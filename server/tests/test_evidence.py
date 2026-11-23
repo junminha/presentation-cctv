@@ -41,7 +41,7 @@ def evidence(client, settings):
     audio = upload(client, rid, b'RIFF' + b'\x00' * 4 + b'WAVE' + b'\x00' * 32, 'voice.wav', 'audio/wav')
     video = upload(client, rid, VIDEO, 'clip.mp4', 'video/mp4')
     clip_id = 'c' * 32
-    settings.clips_dir.mkdir()
+    settings.clips_dir.mkdir(exist_ok=True)
     (settings.clips_dir / (clip_id + '.mp4')).write_bytes(VIDEO)
     client.app.state.store.save_clip({'clip_id': clip_id, 'report_id': rid, 'camera_id': 'cam-01',
         'start': '2026-10-22T01:00:00Z', 'created_at': VERSION, 'bytes': len(VIDEO),
