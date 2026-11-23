@@ -1,7 +1,7 @@
 """Persistent deterministic world, UTC history and generation boundary."""
 
 import copy
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 import json
 import math
@@ -189,6 +189,28 @@ class WorldStore:
             self.state["settings"] = settings
             self.last = time.monotonic()
             with self.connect() as db:
+                tables = {
+                    row[0]
+                    for row in db.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    )
+                }
+                for table in [
+                    "events",
+                    "reviews",
+                    "analyses",
+                    "attachments",
+                    "clips",
+                    "jobs",
+                    "audit_events",
+                    "reports",
+                    "demo_captures",
+                    "demo_requests",
+                    "world_events",
+                    "recording_spans",
+                ]:
+                    if table in tables:
+                        db.execute(f"DELETE FROM {table}")
                 db.execute(
                     "UPDATE recording_spans SET end=? WHERE end IS NULL", (now(),)
                 )
@@ -199,7 +221,7 @@ class WorldStore:
                 self._persist(db, history=True)
             return copy.deepcopy(self.state)
 
-    def resolve(self, report_id, incident_id, generation):
+    def resolve(self, report_id, incident_id, generation, connection=None):
         with self.lock:
             self.check(generation)
             self._advance()
@@ -208,9 +230,70 @@ class WorldStore:
                     event["status"] = "resolved"
                     event["resolved_revision"] = self.state["revision"] + 1
             self.state["revision"] += 1
-            with self.connect() as db:
+            with (
+                nullcontext(connection) if connection is not None else self.connect()
+            ) as db:
                 self._persist(db, history=True)
             return copy.deepcopy(self.state)
+
+    def complete_report(self, store, report_id, actor, note, incident_id, generation):
+        with self.lock:
+            self.check(generation)
+            before = copy.deepcopy(self.state)
+            last = self.last
+            try:
+                with self.connect() as db:
+                    db.row_factory = sqlite3.Row
+                    answer = store.review(
+                        report_id, "close", actor, note, connection=db
+                    )
+                    if incident_id:
+                        self.resolve(report_id, incident_id, generation, connection=db)
+                return answer
+            except BaseException:
+                self.state = before
+                self.last = last
+                raise
+
+    def recording_ranges(self, start, end):
+        left, right = seconds(start), seconds(end)
+        result = []
+        with self.lock, self.connect() as db:
+            for a, b in db.execute(
+                "SELECT start,end FROM recording_spans WHERE generation=? ORDER BY start",
+                (self.state["generation"],),
+            ):
+                begin, finish = max(left, seconds(a)), min(right, seconds(b or now()))
+                if finish > begin:
+                    result.append(
+                        {
+                            "start": datetime.fromtimestamp(
+                                begin, timezone.utc
+                            ).isoformat(),
+                            "duration": finish - begin,
+                        }
+                    )
+        return result
+
+    def available_window(self, end, duration):
+        self.snapshot_at(end)
+        finish = seconds(end)
+        ranges = self.recording_ranges(
+            datetime.fromtimestamp(finish - duration, timezone.utc).isoformat(), end
+        )
+        if (
+            not ranges
+            or abs(seconds(ranges[-1]["start"]) + ranges[-1]["duration"] - finish)
+            > 0.03
+        ):
+            raise ValueError("해당 시각의 녹화 구간이 없습니다.")
+        window = ranges[-1]
+        first = seconds(self.first_time())
+        if seconds(window["start"]) < first:
+            window = {"start": self.first_time(), "duration": finish - first}
+        if window["duration"] < 0.1:
+            raise ValueError("녹화가 준비 중입니다. 잠시 후 다시 신고하세요.")
+        return window
 
     def snapshot_at(self, at_utc, revision=None):
         with self.lock, self.connect() as db:

@@ -1,7 +1,8 @@
 "use client";
+/* eslint-disable react-hooks/immutability -- R3F cameras and the shared pose ref use imperative frame updates. */
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Line, Html } from "@react-three/drei";
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import city from "../../../shared/city.json";
 import type { Pose, World } from "@/lib/city-types";
@@ -212,11 +213,13 @@ export function CityScene({
   chosen?: string[];
 }) {
   const high = world.settings.quality === "high";
+  const [autoDpr, setAutoDpr] = useState(1);
+  const dpr = high ? 1.25 : world.settings.quality === "medium" ? .8 : world.settings.quality === "low" ? .5 : autoDpr;
   return (
     <Canvas
       shadows={world.settings.quality === "high"}
       camera={{ position: [-185, 1.7, -3], fov: 75, near: 0.1, far: 900 }}
-      dpr={high ? [1, 1.5] : 1}
+      dpr={dpr}
       gl={{
         antialias: true,
         preserveDrawingBuffer: true,
@@ -232,7 +235,7 @@ export function CityScene({
       }}
     >
       <AnimatedWorld world={world} />
-      <AdaptiveQuality quality={world.settings.quality} />
+      <AdaptiveQuality quality={world.settings.quality} onReduce={setAutoDpr} />
       <Controller
         world={world}
         pose={pose}
@@ -240,11 +243,7 @@ export function CityScene({
         onPose={onPose}
         focusPoint={focusPoint}
       />
-      {pose.current.view === "third" && mode === "walk" && (
-        <group position={[pose.current.x, 0, pose.current.z]}>
-          <Human color="#147D88" />
-        </group>
-      )}
+      {pose.current.view === "third" && mode === "walk" && <PlayerAvatar pose={pose} />}
       {mode === "overview" && (
         <>
           <OverviewCamera />
@@ -268,6 +267,15 @@ export function CityScene({
     </Canvas>
   );
 }
+function PlayerAvatar({ pose }: { pose: MutableRefObject<Pose> }) {
+  const group = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!group.current) return;
+    group.current.position.set(pose.current.x, 0, pose.current.z);
+    group.current.rotation.y = pose.current.yaw;
+  });
+  return <group ref={group}><Human color="#147D88" /></group>;
+}
 function OverviewCamera() {
   const { camera } = useThree();
   useEffect(() => {
@@ -276,21 +284,11 @@ function OverviewCamera() {
   }, [camera]);
   return null;
 }
-function AdaptiveQuality({ quality }: { quality: string }) {
-  const { setDpr } = useThree();
+function AdaptiveQuality({ quality, onReduce }: { quality: string; onReduce: (dpr: number) => void }) {
   const sample = useRef({ seconds: 0, frames: 0, reduced: false });
   useEffect(() => {
     sample.current = { seconds: 0, frames: 0, reduced: false };
-    setDpr(
-      quality === "high"
-        ? 1.25
-        : quality === "medium"
-          ? 0.8
-          : quality === "low"
-            ? 0.5
-            : 1,
-    );
-  }, [quality, setDpr]);
+  }, [quality]);
   useFrame((_, delta) => {
     if (
       quality !== "auto" ||
@@ -303,7 +301,7 @@ function AdaptiveQuality({ quality }: { quality: string }) {
     s.frames++;
     if (s.seconds > 2.5) {
       if (s.frames / s.seconds < 28) {
-        setDpr(0.6);
+        onReduce(0.6);
         s.reduced = true;
       } else {
         s.seconds = 0;

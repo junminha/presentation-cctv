@@ -1,6 +1,6 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- Photos use data URLs and authenticated evidence URLs, without image optimization. */
 import { useEffect, useRef, useState, useCallback } from "react";
-import Link from "next/link";
 import { CityScene } from "./city-scene";
 import { CityMap } from "../map/city-map";
 import { api, bPath, type ReportSummary, type ReportDetail } from "@/lib/api";
@@ -98,8 +98,17 @@ export default function Game() {
   });
   const generation = useRef("");
   const selectedId = useRef<string | null>(null);
+  const presentationQueue = useRef<ReportDetail[]>([]);
+  const [queuedCount, setQueuedCount] = useState(0);
+  const [presented, setPresented] = useState<ReportDetail | null>(null);
+  const latestDetail = useRef<ReportDetail | null>(null);
   const worldRef = useRef<World | null>(null);
   const microphone = useRef<MediaRecorder | null>(null);
+  const receiveDetail = useCallback((detail: ReportDetail) => {
+    latestDetail.current = detail;
+    setSelected(detail);
+    if (!worldRef.current?.paused) setPresented(detail);
+  }, []);
   const applyWorld = useCallback((w: World) => {
     if (worldRef.current && w.at_utc < worldRef.current.at_utc) return;
     if (generation.current !== w.generation) {
@@ -109,10 +118,18 @@ export default function Game() {
       setSelected(null);
       selectedId.current = null;
       setPresentation(false);
+      presentationQueue.current = [];
+      setQueuedCount(0);
+      latestDetail.current = null;
+      setPresented(null);
       setPicked(null);
       setDescription("");
       setDetails("");
+      setOccurred("");
+      setOverview(false);
+      setPhoneTab("report");
     }
+    if (worldRef.current?.paused && !w.paused) setPresented(latestDetail.current);
     worldRef.current = w;
     setWorld(w);
   }, []);
@@ -151,7 +168,7 @@ export default function Game() {
               `/api/v1/admin/reports/${id}`,
             );
             if (generation.current === gen && selectedId.current === id)
-              setSelected(detail);
+              receiveDetail(detail);
           }
         }
       } catch {}
@@ -162,7 +179,7 @@ export default function Game() {
       clearInterval(poll);
       if (microphone.current?.state === "recording") microphone.current.stop();
     };
-  }, [applyWorld]);
+  }, [applyWorld, receiveDetail]);
   useEffect(() => {
     function down(e: KeyboardEvent) {
       if ((e.target as HTMLElement)?.closest("input,textarea,select")) return;
@@ -217,10 +234,21 @@ export default function Game() {
     const timer = setInterval(() => setElapsed((v) => v + 1), 1000);
     return () => clearInterval(timer);
   }, [presentation, world?.paused]);
+  const finishPresentation = useCallback(() => {
+    const next = presentationQueue.current.shift();
+    setQueuedCount(presentationQueue.current.length);
+    if (next) {
+      selectedId.current = next.report_id;
+      receiveDetail(next);
+      setPresented(next);
+      setElapsed(0);
+    } else setPresentation(false);
+  }, [receiveDetail]);
   useEffect(() => {
-    if (presentation && elapsed >= 20 && selected?.job.state === "completed")
-      setPresentation(false);
-  }, [presentation, elapsed, selected]);
+    if (presentation && !world?.paused && elapsed >= 20 &&
+        (presented?.job.state === "completed" || presented?.job.state === "failed"))
+      finishPresentation();
+  }, [presentation, elapsed, presented, world?.paused, finishPresentation]);
   const savePose = useCallback((p: Pose) => {
     if (worldRef.current)
       demoApi("player", "PATCH", {
@@ -243,6 +271,7 @@ export default function Game() {
   }
   async function register(blob: Blob, kind: string, preview: string) {
     if (!world) return;
+    const submittedGeneration = world.generation;
     const form = new FormData();
     form.append(
       "file",
@@ -277,7 +306,8 @@ export default function Game() {
           ? value.detail
           : "촬영 자료를 저장하지 못했습니다.",
       );
-    setShots((s) => [...s, { capture_id: value.capture_id, kind, preview }]);
+    if (generation.current === submittedGeneration)
+      setShots((s) => [...s, { capture_id: value.capture_id, kind, preview }]);
   }
   async function photograph() {
     try {
@@ -411,6 +441,7 @@ export default function Game() {
     if (!world || busy) return;
     setBusy(true);
     setNotice("");
+    const submittedGeneration = world.generation;
     try {
       const point = picked || [pose.current.x, pose.current.z];
       const [latitude, longitude] = toGeo(...(point as [number, number]));
@@ -425,10 +456,17 @@ export default function Game() {
         occurred_at: occurred ? new Date(occurred).toISOString() : undefined,
         capture_ids: shots.map((s) => s.capture_id),
       });
-      selectedId.current = report.report_id;
-      setSelected(report);
-      setElapsed(0);
-      setPresentation(world.settings.automatic);
+      if (generation.current !== submittedGeneration) return;
+      if (presentation && world.settings.automatic) {
+        presentationQueue.current.push(report);
+        setQueuedCount(presentationQueue.current.length);
+      } else {
+        selectedId.current = report.report_id;
+        receiveDetail(report);
+        setPresented(report);
+        setElapsed(0);
+        setPresentation(world.settings.automatic);
+      }
       document.exitPointerLock?.();
       setDescription("");
       setDetails("");
@@ -482,11 +520,12 @@ export default function Game() {
         {error && <button onClick={() => location.reload()}>다시 연결</button>}
       </main>
     );
-  const currentPoint = picked || [pose.current.x, pose.current.z];
-  const focus = selected
+  const currentPoint = picked || [world.player.x, world.player.z];
+  const visual = presentation ? presented : selected;
+  const focus = visual
     ? {
-        x: fromGeo(selected.latitude, selected.longitude)[0],
-        z: fromGeo(selected.latitude, selected.longitude)[1],
+        x: fromGeo(visual.latitude, visual.longitude)[0],
+        z: fromGeo(visual.latitude, visual.longitude)[1],
       }
     : null;
   const mode = presentation
@@ -496,7 +535,9 @@ export default function Game() {
       : mapOpen || settingsOpen
         ? "ui"
         : "walk";
-  const stage = selected ? stageIndex(selected.job.stage) : 0;
+  const stage = visual ? Math.min(visual.job.state === "completed" || visual.job.state === "failed" ? 5 : stageIndex(visual.job.stage), Math.floor(elapsed / 2)) : 0;
+  const evidenceCamera = visual?.analysis?.cameras.find((c) => c.focus?.evidence?.length);
+  const evidenceFrame = evidenceCamera?.focus?.evidence?.[0];
   return (
     <main className="game-shell">
       <div className="game-canvas">
@@ -508,17 +549,17 @@ export default function Game() {
           focusPoint={focus}
           phase={stage}
           radius={
-            selected?.analysis?.search?.radius_m ||
+            visual?.analysis?.search?.radius_m ||
             Number(
-              selected?.events
+              visual?.events
                 ?.filter((e) => e.type === "radius_expanded")
                 .at(-1)?.data.to,
             ) ||
             100
           }
           chosen={
-            selected?.analysis?.selected_camera_ids ||
-            (selected?.events?.find((e) => e.type === "focus_selection")?.data
+            visual?.analysis?.selected_camera_ids ||
+            (visual?.events?.find((e) => e.type === "focus_selection")?.data
               .selected_ids as string[]) ||
             []
           }
@@ -581,7 +622,7 @@ export default function Game() {
       {world.settings.minimap && !mapOpen && !presentation && (
         <aside className="mini-map">
           <CityMap
-            player={pose.current}
+            player={world.player}
             cameras={world.cameras}
             points={reports.map((r) => {
               const [x, z] = fromGeo(r.latitude, r.longitude);
@@ -602,8 +643,21 @@ export default function Game() {
         <section className="presentation-panel" aria-live="polite">
           <div className="eyebrow">신고가 관제로 이어지는 과정</div>
           <h2>{STAGES[stage]}</h2>
+          <button
+            className="quiet-button"
+            onClick={() => {
+              finishPresentation();
+              demoApi(
+                `reports/${selected?.report_id}/presentation/skip`,
+                "POST",
+                { generation: world.generation },
+              ).catch(() => {});
+            }}
+          >
+            연출 건너뛰기
+          </button>
           <p>
-            {selected?.description || "위치와 촬영 자료를 확인하고 있습니다."}
+            {visual?.description || "위치와 촬영 자료를 확인하고 있습니다."}
           </p>
           <ol>
             {STAGES.map((s, i) => (
@@ -624,29 +678,25 @@ export default function Game() {
               </b>
             </span>
             <span>
-              검색 반경 <b>{selected?.analysis?.search?.radius_m || 100}m</b>
+              검색 반경 <b>{visual?.analysis?.search?.radius_m || 100}m</b>
             </span>
             <span>
               선정 CCTV{" "}
               <b>
-                {selected?.analysis?.selected_camera_ids?.join(", ") ||
+                {visual?.analysis?.selected_camera_ids?.join(", ") ||
                   "탐색 중"}
               </b>
             </span>
           </div>
-          <button
-            className="quiet-button"
-            onClick={() => {
-              setPresentation(false);
-              demoApi(
-                `reports/${selected?.report_id}/presentation/skip`,
-                "POST",
-                { generation: world.generation },
-              ).catch(() => {});
-            }}
-          >
-            연출 건너뛰기
-          </button>
+          {stage >= 4 && (evidenceFrame ? (
+            <figure className="presentation-evidence">
+              <img src={bPath(`/api/v1/admin/reports/${visual?.report_id}/artifacts/${evidenceFrame.path}`)} alt="선정 CCTV의 실제 도시 관찰 프레임" />
+              <figcaption>{evidenceCamera?.camera_id} · 저장한 CCTV 장면</figcaption>
+            </figure>
+          ) : <p>선정 CCTV의 증거 영상을 준비하고 있습니다.</p>)}
+          {world.paused && <p>일시정지 중 · 재개하면 연출을 계속합니다.</p>}
+          {queuedCount > 0 && <p>다음 신고 {queuedCount}건 대기</p>}
+
           <small>
             {selected?.job.state === "completed"
               ? "결과와 증거 영상이 저장되었습니다."
@@ -684,7 +734,7 @@ export default function Game() {
         </div>
         <div className="phone-content">
           {phoneTab === "report" ? (
-            <form onSubmit={submit}>
+            <form id="citizen-report" onSubmit={submit}>
               <div className="phone-location">
                 <Icon name="map" />
                 <div>
@@ -787,13 +837,6 @@ export default function Game() {
                   />
                 </label>
               </details>
-              <button className="report-submit" disabled={busy || world.paused}>
-                {busy
-                  ? "신고 접수 중…"
-                  : world.paused
-                    ? "도시를 재개하면 신고할 수 있어요"
-                    : "이 위치에서 신고하기"}
-              </button>
               <p className="phone-footnote">
                 내용을 적지 않아도 위치·사진으로 신고할 수 있어요.
               </p>
@@ -810,9 +853,10 @@ export default function Game() {
                 reports.map((r) => (
                   <button
                     key={r.report_id}
+                    disabled={presentation}
                     onClick={async () => {
                       selectedId.current = r.report_id;
-                      setSelected(
+                      receiveDetail(
                         await api<ReportDetail>(
                           `/api/v1/admin/reports/${r.report_id}`,
                         ),
@@ -864,6 +908,11 @@ export default function Game() {
             </section>
           )}
         </div>
+        {phoneTab === "report" && <div className="phone-submit-footer">
+          <button form="citizen-report" className="report-submit" disabled={busy || world.paused}>
+            {busy ? "신고 접수 중…" : world.paused ? "도시를 재개하면 신고할 수 있어요" : "이 위치에서 신고하기"}
+          </button>
+        </div>}
         <div className="phone-home-indicator" />
       </aside>
       <footer className="game-footer">
@@ -898,7 +947,7 @@ export default function Game() {
               </button>
             </header>
             <CityMap
-              player={pose.current}
+              player={world.player}
               cameras={world.cameras}
               points={reports.map((r) => {
                 const [x, z] = fromGeo(r.latitude, r.longitude);

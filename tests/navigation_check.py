@@ -61,6 +61,13 @@ with sync_playwright() as p:
     page.get_by_role("button", name="전체 도시 보기", exact=True).click()
     page.wait_for_timeout(800)
     page.screenshot(path=str(ROOT / "output/overview-1366.png"))
+    retained = api.get("/api/v1/demo/world").json()
+    page.reload(wait_until="networkidle")
+    restored = api.get("/api/v1/demo/world").json()
+    assert retained["generation"] == restored["generation"]
+    assert retained["incidents"] == restored["incidents"]
+    assert abs(retained["player"]["x"] - restored["player"]["x"]) < 0.1
+    assert abs(retained["player"]["z"] - restored["player"]["z"]) < 0.1
     assert not errors, errors
     print(
         json.dumps(

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 import subprocess
 import time
+import sys
 import httpx
 from playwright.sync_api import sync_playwright
 
@@ -50,7 +51,8 @@ with sync_playwright() as p:
     page.wait_for_function('typeof window.__demoCapture === "function"', timeout=60000)
     page.get_by_role("button", name="사진", exact=True).click()
     page.get_by_alt_text("직접 촬영한 도시 장면").wait_for(timeout=20000)
-    page.get_by_placeholder("예: 정류장 옆에 사람이 쓰러져 있어요").fill(label)
+    if "--photo-only" not in sys.argv:
+        page.get_by_placeholder("예: 정류장 옆에 사람이 쓰러져 있어요").fill(label)
     with page.expect_response(
         lambda r: "/demo/intake" in r.url and r.request.method == "POST", timeout=20000
     ) as pending:
@@ -74,6 +76,9 @@ with sync_playwright() as p:
         "analysis"
     ]["decision"]
     assert detail["attachments"] and detail["analysis"]["phone"]
+    if "--photo-only" in sys.argv:
+        assert detail["analysis"]["decision"]["case"] == "PHOTO_MATCH"
+        assert detail["analysis"]["decision"]["capture_findings"]
     clips = api.get(f"/api/v1/admin/reports/{report_id}/clips").json()["clips"]
     assert clips
     clip = clips[0]

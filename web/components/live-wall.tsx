@@ -291,7 +291,7 @@ export function LiveWall() {
   const clock = now ? kstTime(new Date(now).toISOString()) : "";
   return <main className="wall fixed inset-0">
     <header className="masthead">
-      <h1 className="display">AI 분석 로그</h1>
+      <h1 className="display">도시 분석 로그</h1>
       <div className="wall-connection" aria-live="polite">
         <span className="state-mark" style={{ background: connection === "live" ? "var(--w-tide)" : "var(--w-amber)" }} />
         <span>{connection === "live" ? "LIVE" : connection === "offline" ? "다시 연결하는 중" : "연결 중"}</span>
@@ -321,6 +321,6 @@ export function LiveWall() {
         {focus ? <AnalysisRecord key={focus.report_id} report={focus} detail={detail} fresh={analysis} /> : <p className="wall-empty soft">신고를 고르면 대응 방안·CCTV 안내·분석 자료와 사용한 모델이 나와요.</p>}
       </aside>
     </section>
-    <p className="wall-footer">ⓘ AI 결과는 담당자 확인 전 미확정 · 공공 CCTV는 위치정보만 사용 · 영상 미분석 · 시연 영상 입력: cam-01 / cam-02 / cam-03</p>
+    <p className="wall-footer">ⓘ 가상 도시 20개 CCTV · 실제 렌더 영상 · 도시 상태와 시연 규칙에 따른 분석 · 담당자 확인 필요</p>
   </main>;
 }

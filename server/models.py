@@ -42,7 +42,7 @@ class ReportInput(BaseModel):
     location_kind: Literal['real', 'demo'] = 'real'
     details: str = Field(default='', max_length=1000)
     occurred_at: UtcDatetime | None = None
-    radius_m: float = Field(default=500, ge=1, le=5000, allow_inf_nan=False)
+    radius_m: float = Field(default=500, ge=100, le=5000, allow_inf_nan=False)
     # Raw phone GPS; latitude/longitude above is the (possibly corrected) report point.
     gps_latitude: Latitude | None = None
     gps_longitude: Longitude | None = None
@@ -156,7 +156,7 @@ class AnalyzeInput(BaseModel):
 
 class RadiusInput(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    radius_m: float = Field(ge=1, le=5000, allow_inf_nan=False)
+    radius_m: float = Field(ge=100, le=5000, allow_inf_nan=False)
 
 
 class DispatchInput(BaseModel):

@@ -220,6 +220,7 @@ kbd {
   font-size: 10px;
 }
 .phone-content {
+  min-height: 0;
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -312,6 +313,10 @@ kbd {
   border-radius: 5px;
   margin-top: 4px;
 }
+.phone-submit-footer { padding: 6px 16px 0; flex-shrink: 0; background: var(--demo-paper); }
+.presentation-evidence { max-width: 300px; margin: 10px 0; }
+.presentation-evidence img { width: 100%; border-radius: 5px; }
+.presentation-evidence figcaption { font-size: 10px; color: #607982; }
 .phone-footnote {
   font-size: 10px !important;
   line-height: 1.6;
@@ -622,6 +627,8 @@ kbd {
   font-size: 13px;
 }
 .presentation-panel {
+  max-height: calc(100dvh - 150px);
+  overflow-y: auto;
   position: absolute;
   left: 35px;
   top: 115px;

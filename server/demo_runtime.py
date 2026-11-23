@@ -39,7 +39,7 @@ class DemoIntelligence(OriginalIntelligence):
         from simulation import classify
 
         return {
-            "incident_type": classify(description + " " + details),
+            "incident_type": classify(description + " " + details) or "OTHER",
             "keywords": [],
             "source": "simulation_rules",
             "warnings": [],
@@ -104,56 +104,63 @@ class DemoAdapter:
     def recordings(self, camera_id, start, end):
         if camera_id not in {c["id"] for c in CITY["cameras"]}:
             raise AdapterError(404, "카메라 없음")
-        first = datetime.fromisoformat(self.world.first_time())
-        a = max(datetime.fromisoformat(start.replace("Z", "+00:00")), first)
-        b = min(
-            datetime.fromisoformat(end.replace("Z", "+00:00")),
-            datetime.now(timezone.utc),
-        )
         return {
             "camera_id": camera_id,
-            "ranges": (
-                [{"start": utc(a), "duration": (b - a).total_seconds()}]
-                if b > a
-                else []
-            ),
+            "ranges": self.world.recording_ranges(start, end),
             "source": "virtual_city_replay",
         }
 
 
 class DemoClips(OriginalClips):
+    def preserve(self, report, request, actor):
+        try:
+            return super().preserve(report, request, actor)
+        except ValueError as exc:
+            raise AdapterError(409, str(exc)) from None
+
     def _preserve(self, report, request, actor):
+        if request.camera_id not in {c["id"] for c in CITY["cameras"]}:
+            raise AdapterError(404, "가상 CCTV를 찾을 수 없습니다.")
         world = self.adapter.world.load()
+        if request.duration > 60:
+            raise AdapterError(422, "시연 영상은 한 번에 60초까지 보존할 수 있습니다.")
+        end = utc(request.start + timedelta(seconds=request.duration))
+        ranges = self.adapter.world.recording_ranges(utc(request.start), end)
+        if len(ranges) != 1 or abs(ranges[0]["duration"] - request.duration) > 0.03:
+            raise AdapterError(422, "요청한 전체 구간의 녹화가 존재하지 않습니다.")
         rendered = self.adapter.renderer.render_clip(
             {
                 "generation": world["generation"],
                 "camera_id": request.camera_id,
                 "start_utc": utc(request.start),
-                "duration": min(request.duration, 60),
+                "duration": request.duration,
                 "fps": 10,
             }
         )
-        clip_id = uuid4().hex
-        self.folder.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(rendered["path"], self.folder / (clip_id + ".mp4"))
-        data = {
-            "clip_id": clip_id,
-            "report_id": report["report_id"],
-            "camera_id": request.camera_id,
-            "start": utc(request.start),
-            "requested_duration": request.duration,
-            "measured_duration": rendered["measured_duration"],
-            "sha256": rendered["sha256"],
-            "bytes": rendered["bytes"],
-            "duration_matches_request": abs(
-                request.duration - rendered["measured_duration"]
-            )
-            < 0.5,
-            "created_at": utc(),
-            "source": "virtual_city_replay",
-            "download_path": f"/api/v1/admin/clips/{clip_id}/download",
-        }
-        self.store.save_clip(data, actor)
+        with self.adapter.world.lock:
+            self.adapter.world.check(world["generation"])
+            clip_id = uuid4().hex
+            self.folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(rendered["path"], self.folder / (clip_id + ".mp4"))
+            data = {
+                "clip_id": clip_id,
+                "report_id": report["report_id"],
+                "camera_id": request.camera_id,
+                "start": utc(request.start),
+                "requested_duration": request.duration,
+                "measured_duration": rendered["measured_duration"],
+                "sha256": rendered["sha256"],
+                "bytes": rendered["bytes"],
+                "duration_matches_request": abs(
+                    request.duration - rendered["measured_duration"]
+                )
+                < 0.5,
+                "created_at": utc(),
+                "source": "virtual_city_replay",
+                "download_path": f"/api/v1/admin/clips/{clip_id}/download",
+            }
+            self.store.save_clip(data, actor)
+
         return data
 
 
@@ -211,22 +218,9 @@ def install_demo(app, settings):
         if payload.get("confirm") is not True:
             raise HTTPException(422, "초기화 확인이 필요합니다.")
         with world().lock:
+            valid(payload.get("generation"))
             old = world().load()["generation"]
             current = world().reset(old)
-            with app.state.store.connect() as db:
-                for table in [
-                    "events",
-                    "reviews",
-                    "analyses",
-                    "attachments",
-                    "clips",
-                    "jobs",
-                    "audit_events",
-                    "reports",
-                    "demo_captures",
-                    "demo_requests",
-                ]:
-                    db.execute(f"DELETE FROM {table}")
             root = settings.database_path.parent / "sessions" / current["generation"]
             for attr, name in [
                 ("analysis_dir", "analysis"),
@@ -268,34 +262,39 @@ def install_demo(app, settings):
         if not detected:
             raise HTTPException(415, "지원하지 않는 자료 형식입니다.")
         kind, content_type, extension = detected
-        state = world().snapshot_at(data["captured_at"])
-        visible = (
-            [e["id"] for e in visible_incidents(data, state)]
-            if kind in ("image", "video")
-            else []
-        )
-        capture_id = uuid4().hex
-        folder = (
-            settings.database_path.parent / "sessions" / data["generation"] / "captures"
-        )
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / (capture_id + extension)
-        path.write_bytes(body)
-        metadata = {
-            **data,
-            "id": capture_id,
-            "path": str(path),
-            "kind": kind,
-            "content_type": content_type,
-            "visible": visible,
-            "filename": path.name,
-        }
-        with world().connect() as db:
-            db.execute(
-                "INSERT INTO demo_captures VALUES(?,?,?)",
-                (capture_id, data["generation"], json.dumps(metadata)),
+        with world().lock:
+            valid(data.get("generation"))
+            state = world().snapshot_at(data["captured_at"])
+            visible = (
+                [e["id"] for e in visible_incidents(data, state)]
+                if kind in ("image", "video")
+                else []
             )
-        return {"capture_id": capture_id, "kind": kind}
+            capture_id = uuid4().hex
+            folder = (
+                settings.database_path.parent
+                / "sessions"
+                / data["generation"]
+                / "captures"
+            )
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / (capture_id + extension)
+            path.write_bytes(body)
+            metadata = {
+                **data,
+                "id": capture_id,
+                "path": str(path),
+                "kind": kind,
+                "content_type": content_type,
+                "visible": visible,
+                "filename": path.name,
+            }
+            with world().connect() as db:
+                db.execute(
+                    "INSERT INTO demo_captures VALUES(?,?,?)",
+                    (capture_id, data["generation"], json.dumps(metadata)),
+                )
+            return {"capture_id": capture_id, "kind": kind}
 
     @app.post("/api/v1/demo/intake", status_code=201)
     def intake(payload: dict):
@@ -303,6 +302,7 @@ def install_demo(app, settings):
         generation = payload["generation"]
         request_id = payload.get("request_id") or uuid4().hex
         with world().lock:
+            valid(generation)
             with world().connect() as db:
                 row = db.execute(
                     "SELECT report_id FROM demo_requests WHERE id=? AND generation=?",

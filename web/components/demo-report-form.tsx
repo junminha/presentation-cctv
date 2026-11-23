@@ -19,7 +19,7 @@ export function DemoReportForm({ point, onCancel, onCreated }: {
   const [landmark, setLandmark] = useState("");
   const [occurredAt, setOccurredAt] = useState("");
   const [radius, setRadius] = useState(100);
-  const [kind, setKind] = useState<"demo" | "real">("demo");
+  const kind = "demo";
   const [files, setFiles] = useState<File[]>([]);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,16 +96,15 @@ export function DemoReportForm({ point, onCancel, onCreated }: {
         <label className="space-y-1">
           <span className="text-sm font-medium">검색 반경</span>
           <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} className={field}>
-            {[50, 100, 200, 300, 500].map((value) => <option key={value} value={value}>{value}m</option>)}
+            {[100, 200, 300, 500].map((value) => <option key={value} value={value}>{value}m</option>)}
           </select>
         </label>
       </div>
 
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium">위치 종류</legend>
-        <label className="mr-4 text-sm"><input type="radio" checked={kind === "demo"} onChange={() => setKind("demo")} /> 시연 부스 지점</label>
-        <label className="text-sm"><input type="radio" checked={kind === "real"} onChange={() => setKind("real")} /> 실제 위치</label>
-        <p className="text-xs text-ink-soft">같은 종류로 등록된 카메라만 후보가 됩니다.</p>
+        <p className="text-sm">해온동 가상 도시</p>
+        <p className="text-xs text-ink-soft">지도에서 신고 위치를 선택하세요.</p>
       </fieldset>
 
       <div className="space-y-1">

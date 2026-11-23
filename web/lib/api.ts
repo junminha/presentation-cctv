@@ -166,6 +166,7 @@ export type ResponsePlan = {
 };
 
 export type Analysis = {
+  decision?: { case: string; linked_incident_id: string | null };
   report_id: string;
   mode: AnalyzeParams["mode"];
   params: AnalyzeParams;

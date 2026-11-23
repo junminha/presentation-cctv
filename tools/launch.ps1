@@ -1,3 +1,4 @@
+param([switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $demoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $demoRuntime = Join-Path $demoRoot 'runtime'
@@ -8,7 +9,7 @@ function Ready($port) {
 }
 if (Test-Path -LiteralPath $pidPath) {
     $owned = Get-Content -LiteralPath $pidPath -Raw | ConvertFrom-Json
-    if ((Ready 4311) -and (Get-Process -Id $owned.web -ErrorAction SilentlyContinue)) { Start-Process 'http://127.0.0.1:4310'; exit }
+    if ((Ready 4311) -and (Get-Process -Id $owned.web -ErrorAction SilentlyContinue)) { if (-not $NoBrowser) { Start-Process 'http://127.0.0.1:4310' }; exit }
 }
 foreach ($port in @(4310,4311)) {
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) { throw "Port $port is in use. Close only the existing SafeLink demo first." }
@@ -27,7 +28,7 @@ $webBorn=(Get-CimInstance Win32_Process -Filter "ProcessId=$($web.Id)").Creation
 @{server=$server.Id;web=$web.Id;serverBorn=$serverBorn;webBorn=$webBorn;root=$demoRoot} | ConvertTo-Json | Set-Content -LiteralPath $pidPath -Encoding UTF8
 for ($attempt=0;$attempt -lt 90;$attempt++) {
     if (Ready 4311) {
-        try { $null=Invoke-WebRequest -Uri 'http://127.0.0.1:4310' -UseBasicParsing -TimeoutSec 3; Start-Process 'http://127.0.0.1:4310'; Write-Host 'Admin: http://127.0.0.1:4310/admin'; exit } catch {}
+        try { $null=Invoke-WebRequest -Uri 'http://127.0.0.1:4310' -UseBasicParsing -TimeoutSec 3; if (-not $NoBrowser) { Start-Process 'http://127.0.0.1:4310' }; Write-Host 'Admin: http://127.0.0.1:4310/admin'; exit } catch {}
     }
     Start-Sleep -Seconds 1
 }

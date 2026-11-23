@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react-hooks/immutability -- The offscreen R3F camera is an imperative Three.js object. */
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useState, useLayoutEffect } from "react";
 import { CityWorld } from "@/components/city/city-world";

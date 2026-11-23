@@ -92,7 +92,7 @@ export function ReportPanel({ detail, live, cameras, onChanged, onRadiusPreview 
   const [media, setMedia] = useState(true);
   const [radius, setRadius] = useState(detail.radius_m);
   const [radiusNote, setRadiusNote] = useState("");
-  const radiusValid = Number.isFinite(radius) && radius >= 1 && radius <= 5000;
+  const radiusValid = Number.isFinite(radius) && radius >= 100 && radius <= 5000;
   // The parent re-renders on every live snapshot; keep the latest callback without restarting the save timer.
   const changed = useRef(onChanged);
   useEffect(() => {
@@ -114,7 +114,7 @@ export function ReportPanel({ detail, live, cameras, onChanged, onRadiusPreview 
   function changeRadius(value: number) {
     setRadius(value);
     setRadiusNote("");
-    if (Number.isFinite(value) && value >= 1 && value <= 5000) onRadiusPreview?.(value);
+    if (Number.isFinite(value) && value >= 100 && value <= 5000) onRadiusPreview?.(value);
   }
 
   useEffect(() => {
@@ -164,6 +164,9 @@ export function ReportPanel({ detail, live, cameras, onChanged, onRadiusPreview 
       ]}>
         {live.job.error && <p role="alert" className="panel-alert">{outcome?.label ?? "분석 실패"} · {live.job.error}</p>}
         {analysis?.warnings?.length ? <ul role="alert" className="panel-alert">{analysis.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}
+        {analysis?.decision && <p className="panel-message">{analysis.decision.linked_incident_id
+          ? `도시 사건 연결: ${analysis.decision.linked_incident_id} · 종결하면 현장이 해결됩니다.`
+          : "연결된 도시 사건 없음 · 이 신고의 종결은 다른 현장을 변경하지 않습니다."}</p>}
         {analysisBaseRadius !== undefined && analysisBaseRadius !== detail.radius_m && <p role="alert" className="panel-alert">분석 당시 기본 반경 {analysisBaseRadius}m · 현재 반경과 다릅니다. 현재 조건으로 다시 분석하세요.</p>}
         {!analysis && !running && live.job.state !== "queued" && <p className="panel-alert">이번 분석에 사용할 수 있는 결과가 없습니다. 다시 분석하거나 원본을 직접 확인하세요.</p>}
         <div hidden={tab !== "response"}>{running && <div className="panel-stages"><StageTrack live={live} /></div>}</div>
@@ -175,7 +178,7 @@ export function ReportPanel({ detail, live, cameras, onChanged, onRadiusPreview 
       )}
 
 <details className="all-evidence"><summary>근거 프레임 전체 보기</summary>
-          <Section title="분석 근거 자료" aside="AI 표시가 포함된 분석본 · 원본 아님">
+          <Section title="분석 근거 자료" aside="가상 도시의 실제 렌더 프레임 · 시연 규칙 분석">
             {tab === "cctv" && <EvidenceStatus loading={evidenceFiles.loading} error={evidenceFiles.error} retry={evidenceFiles.retry} />}
             <EvidenceList label="분석 근거 자료" items={files.filter((item) => item.category === "artifact")} onOpen={open}
               empty={evidenceFiles.catalog?.warnings[0] ?? (evidenceFiles.catalog ? "이번 분석의 근거 이미지가 없습니다." : undefined)} />
@@ -256,14 +259,14 @@ export function ReportPanel({ detail, live, cameras, onChanged, onRadiusPreview 
             <span className="font-medium">검색 반경</span>
             <span className="font-mono text-ink-soft">현재 {detail.radius_m}m</span>
           </div>
-          <input type="range" min={50} max={5000} step={50} value={Math.min(Math.max(radius, 50), 5000)}
+          <input type="range" min={100} max={5000} step={50} value={Math.min(Math.max(radius, 100), 5000)}
             onChange={(event) => changeRadius(Number(event.target.value))} aria-label="검색 반경" className="mt-1 w-full accent-beacon" />
           <div className="mt-1 flex items-center gap-2">
-            <input aria-label="검색 반경 미터" type="number" min={1} max={5000} value={Number.isFinite(radius) ? radius : ""}
+            <input aria-label="검색 반경 미터" type="number" min={100} max={5000} value={Number.isFinite(radius) ? radius : ""}
               onChange={(event) => changeRadius(event.target.valueAsNumber)}
               onKeyDown={(event) => { if (event.key === "Enter") saveRadius(); }}
               className="w-24 border border-rule bg-surface px-2 py-1 font-mono text-sm" />
-            <span className="text-xs text-ink-soft">m (1~5000)</span>
+            <span className="text-xs text-ink-soft">m (100~5000)</span>
             <button type="button" onClick={saveRadius} disabled={!radiusValid || radius === detail.radius_m}
               className="ml-auto border border-ink px-3 py-1 text-xs font-bold disabled:opacity-40">반경 저장</button>
             {radius !== detail.radius_m && radiusValid && (
@@ -329,14 +332,14 @@ export function ReportPanel({ detail, live, cameras, onChanged, onRadiusPreview 
         </Section>
       )}
 
-      <Section title="사건 영상 보존" aside="원본 녹화의 remux 사본 · SHA256 기록">
+      <Section title="사건 영상 보존" aside="기록된 도시의 CCTV 재생 영상 · SHA256 기록">
         {preservable.length ? preservable.map((row) => (
           <button key={row.camera_id} disabled={busy !== ""}
             onClick={() => act("preserve", () => api(`/api/v1/admin/reports/${detail.report_id}/preserve`, { method: "POST", json: { camera_id: row.camera_id, start: row.window!.start, duration: row.window!.duration } }), "보존했습니다.")}
             className="mb-2 w-full border border-ink px-3 py-1.5 text-sm disabled:opacity-40">
             {row.camera_id} {kstTime(row.window!.start)}부터 {row.window!.duration}초 보존
           </button>
-        )) : <p className="text-xs text-ink-soft">집중 분석된 카메라의 영상 구간이 생기면 보존할 수 있습니다. 실시간 분석 구간은 녹화가 확정되는 약 1분 뒤부터 보존됩니다.</p>}
+        )) : <p className="text-xs text-ink-soft">집중 분석된 카메라의 영상 구간이 생기면 보존할 수 있습니다.</p>}
         {clips.length > 0 && (
           <ul aria-label="보존 영상 자료" className="mt-2 space-y-1 text-xs">
             {clips.map((clip) => {
@@ -384,8 +387,8 @@ export function ReportPanel({ detail, live, cameras, onChanged, onRadiusPreview 
       </ConsoleTabs>
       {viewer && <EvidenceViewer reportId={detail.report_id} items={viewer.items} index={viewer.index}
         onIndex={(index) => setViewer({ ...viewer, index })} onClose={() => setViewer(null)} />}
-      <details className="panel-info"><summary>ⓘ AI 결과는 확인 전 미확정 · 공공 CCTV는 위치정보만 사용</summary>
-        <p>공공 CCTV 영상은 열람·분석하지 않습니다. 추천은 참고용이며 출동·조치 결정은 담당자가 합니다.</p>
+      <details className="panel-info"><summary>ⓘ 가상 도시 시연 규칙 결과 · 담당자 확인 필요</summary>
+        <p>도시 상태와 기하 샘플로 분석 과정을 재현합니다. 기관 연결은 모의 전송으로 기록됩니다.</p>
         <p>긴급 상황은 분석을 기다리지 말고 기존 112·119 절차를 따르세요.</p>
         {analysis?.response_plan?.source && <p>대응 방안 출처: {analysis.response_plan.source === "local_rules" ? "사건 유형·분석 결과 기반 규칙 추천" : analysis.response_plan.source}</p>}
         {analysis?.response_plan?.cautions.map((caution, index) => <p key={index}>{caution}</p>)}

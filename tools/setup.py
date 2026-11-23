@@ -21,13 +21,36 @@ def main():
     tools = ROOT / "runtime/tools"
     tools.mkdir(parents=True, exist_ok=True)
     python = ROOT / ".venv/Scripts/python.exe"
-    if not python.exists():
+    repair = False
+    if python.exists():
+        try:
+            repair = (
+                subprocess.run(
+                    [str(python), "-c", "import fastapi,pydantic_core,playwright"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                ).returncode
+                != 0
+            )
+        except OSError:
+            repair = True
+    if not python.exists() or repair:
         run([sys.executable, "-m", "venv", ROOT / ".venv"])
     marker = ROOT / "runtime/.python-ready"
     requirements = ROOT / "server/requirements-demo.lock"
     digest = hashlib.sha256(requirements.read_bytes()).hexdigest()
-    if not marker.exists() or marker.read_text() != digest:
-        run([python, "-m", "pip", "install", "-r", requirements])
+    if repair or not marker.exists() or marker.read_text() != digest:
+        run(
+            [
+                python,
+                "-m",
+                "pip",
+                "install",
+                *(["--force-reinstall"] if repair else []),
+                "-r",
+                requirements,
+            ]
+        )
         marker.write_text(digest)
     npm = shutil.which("npm.cmd") or shutil.which("npm")
     if not npm:

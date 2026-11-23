@@ -15,7 +15,7 @@ const plexMono = { variable: "" };
 
 export const metadata: Metadata = {
   title: "SafeLink | 해온동 도시 탐험",
-  description: "시민 신고 기반 CCTV 선택적 AI 영상 분석 관리자 화면",
+  description: "가상 도시 탐험·시민 신고·CCTV 분석 과정을 재현하는 로컬 시연",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

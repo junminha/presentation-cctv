@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import hmac
+from functools import wraps
 import json
 from pathlib import Path as FilePath
 import secrets
@@ -44,6 +45,13 @@ TICKET_SECONDS = 30
 
 def create_app(settings, adapter_http=None, vision=None, intelligence=None):
     runtime = settings.database_path.parent
+
+    def world_write(function):
+        @wraps(function)
+        def guarded(*args, **kwargs):
+            with app.state.adapter.world.lock:
+                return function(*args, **kwargs)
+        return guarded
 
     @asynccontextmanager
     async def lifespan(app):
@@ -115,6 +123,16 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         if report is None:
             raise HTTPException(404, 'Report not found')
         return report
+
+    def report_summary(report_id):
+        detail = app.state.store.detail(report_id)
+        analysis = detail.get('analysis') or {}
+        return {key: detail.get(key) for key in (
+            'report_id', 'source', 'created_at', 'description', 'latitude', 'longitude',
+            'location_kind', 'radius_m', 'job', 'review')} | {
+            'outcome': analysis.get('outcome'),
+            'selected_camera_ids': analysis.get('selected_camera_ids', []),
+            'incident_type': (analysis.get('classification') or {}).get('incident_type')} | guidance.alert_state(detail)
 
     def owned_report(report_id, identity):
         report = find_report(report_id)
@@ -243,6 +261,7 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
     def demo(payload: ReportInput, identity: Annotated[dict, Depends(admin)]):
         return intake(payload, identity, 'demo')
 
+    @world_write
     def intake(payload, identity, source):
         result = app.state.store.create_report(payload, identity['subject'], source, default_analysis(payload))
         return {key: result[key] for key in ('report_id', 'source', 'created_at', 'job')}
@@ -254,6 +273,7 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         return {'report_id': result['report_id'], 'job': job}
 
     @app.post('/api/v1/reports/{report_id}/attachments', status_code=201)
+    @world_write
     def upload(report_id: str, identity: Annotated[dict, Depends(role('reporter', 'admin'))],
                file: Annotated[UploadFile, File()], consent: Annotated[bool, Form()]):
         report = owned_report(report_id, identity)
@@ -277,9 +297,10 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
                             content_disposition_type=disposition, headers=HEADERS)
 
     @app.get('/api/v1/admin/reports', dependencies=[Depends(admin)])
+    @world_write
     def list_reports(limit: Annotated[int, Query(ge=1, le=100)] = 50,
                      offset: Annotated[int, Query(ge=0)] = 0):
-        return {'reports': app.state.store.reports(limit, offset)}
+        return {'reports': [report_summary(row['report_id']) for row in app.state.store.reports(limit, offset)]}
 
     @app.get('/api/v1/admin/reports/{report_id}', dependencies=[Depends(admin)])
     def report_detail(report_id: str):
@@ -287,6 +308,7 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         return app.state.store.detail(report_id)
 
     @app.post('/api/v1/admin/reports/{report_id}/analyze', status_code=202, dependencies=[Depends(admin)])
+    @world_write
     def analyze(report_id: str, payload: AnalyzeInput):
         find_report(report_id)
         if not worker_running():
@@ -296,17 +318,20 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         return {'report_id': report_id, 'job': app.state.store.report(report_id)['job']}
 
     @app.put('/api/v1/admin/reports/{report_id}/radius')
+    @world_write
     def radius(report_id: str, payload: RadiusInput, identity: Annotated[dict, Depends(admin)]):
         find_report(report_id)
         # Candidates are recomputed from the stored radius; a finished analysis keeps its old ranking until rerun.
         return app.state.store.set_radius(report_id, payload.radius_m, identity['subject'])
 
     @app.post('/api/v1/admin/reports/{report_id}/confirm')
+    @world_write
     def confirm(report_id: str, payload: ReviewInput, identity: Annotated[dict, Depends(admin)]):
         find_report(report_id)
         return app.state.store.review(report_id, 'confirm', identity['subject'], payload.note)
 
     @app.post('/api/v1/admin/reports/{report_id}/log', status_code=201)
+    @world_write
     def log_response(report_id: str, payload: ResponseLogInput, identity: Annotated[dict, Depends(admin)]):
         detail = app.state.store.detail(report_id)
         if detail is None:
@@ -327,6 +352,7 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         return app.state.intelligence.recommend_agencies(detail, detail.get('analysis'))
 
     @app.post('/api/v1/admin/reports/{report_id}/dispatch', status_code=201)
+    @world_write
     def dispatch_simulated(report_id: str, payload: DispatchInput, identity: Annotated[dict, Depends(admin)]):
         """Demo only: records that a message would have been sent. No network call, no media."""
         detail = app.state.store.detail(report_id)
@@ -340,16 +366,18 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         return {**record, 'created_at': utc(), 'message_title': f'{name} 모의 전송'}
 
     @app.post('/api/v1/admin/reports/{report_id}/close')
+    @world_write
     def close(report_id: str, payload: ReviewInput, identity: Annotated[dict, Depends(admin)]):
         find_report(report_id)
         with app.state.adapter.world.lock:
             detail = app.state.store.detail(report_id)
-            answer = app.state.store.review(report_id, 'close', identity['subject'], payload.note)
             analysis = detail.get('analysis') or {}
             incident = (analysis.get('decision') or {}).get('linked_incident_id')
-            if incident and analysis.get('generation') == app.state.adapter.world.load()['generation']:
-                app.state.adapter.world.resolve(report_id, incident, analysis['generation'])
-            return answer
+            generation = app.state.adapter.world.load()['generation']
+            if analysis.get('generation') != generation:
+                incident = None
+            return app.state.adapter.world.complete_report(app.state.store, report_id,
+                identity['subject'], payload.note, incident, generation)
 
     @app.get('/api/v1/admin/reports/{report_id}/evidence')
     def evidence_list(report_id: Annotated[str, Path(pattern=r'^[0-9a-f]{32}$')],
@@ -502,18 +530,12 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
             tickets[ticket] = now + TICKET_SECONDS
         return {'ticket': ticket, 'expires_in': TICKET_SECONDS}
 
+    @world_write
     def overview():
         store = app.state.store
         reports = []
         for row in store.reports(30, 0):
-            detail = store.detail(row['report_id'])
-            analysis = detail['analysis'] or {}
-            reports.append({key: detail.get(key) for key in (
-                'report_id', 'source', 'created_at', 'description', 'latitude', 'longitude', 'location_kind',
-                'radius_m', 'job', 'review')} | {'outcome': analysis.get('outcome'),
-                                                'selected_camera_ids': analysis.get('selected_camera_ids', []),
-                                                'incident_type': analysis.get('classification', {}).get('incident_type')}
-                           | guidance.alert_state(detail))
+            reports.append(report_summary(row['report_id']))
         return {'type': 'snapshot', 'reports': reports, 'cameras': store.cameras(), 'time': utc(),
                 'worker_running': worker_running()}
 

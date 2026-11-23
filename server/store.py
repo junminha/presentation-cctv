@@ -1,4 +1,4 @@
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 import json
 import math
@@ -240,10 +240,10 @@ class Store:
                              (now, 'response_logged', actor, report_id, kind))
         return {'created_at': now, 'message': message, **entry}
 
-    def review(self, report_id, action, actor, note):
+    def review(self, report_id, action, actor, note, connection=None):
         now = utc()
         prefix, column = ('confirmed', 'confirm_note') if action == 'confirm' else ('closed', 'close_note')
-        with self.connect() as database:
+        with (nullcontext(connection) if connection is not None else self.connect()) as database:
             database.execute('INSERT INTO reviews (report_id) VALUES (?) ON CONFLICT(report_id) DO NOTHING',
                              (report_id,))
             database.execute(f'UPDATE reviews SET {prefix}_at=?, {prefix}_by=?, {column}=? WHERE report_id=?',
@@ -383,5 +383,5 @@ class Store:
 
     def audit(self, event, actor, report_id, clip_id):
         with self.connect() as database:
-            database.execute('INSERT INTO audit_events VALUES (?,?,?,?,?)',
-                             (utc(), event, actor, report_id, clip_id))
+            database.execute('INSERT INTO audit_events SELECT ?,?,?,?,? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM reports WHERE id=?)',
+                             (utc(), event, actor, report_id, clip_id, report_id or None, report_id))

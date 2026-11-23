@@ -23,7 +23,7 @@ function Box({
   return (
     <mesh position={p} rotation-y={rot} castShadow receiveShadow>
       <boxGeometry args={s} />
-      <meshStandardMaterial color={c} roughness={0.85} />
+      <meshLambertMaterial color={c} />
     </mesh>
   );
 }
@@ -278,7 +278,7 @@ export function CityWorld({
           receiveShadow
         >
           <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial roughness={0.85} />
+          <meshLambertMaterial />
           <group>
             <Box p={[0, -0.55, 0]} s={[480, 1, 400]} c="#acbbc1" />
             <Box p={[0, -1.1, 0]} s={[492, 0.2, 412]} c="#19384A" />
