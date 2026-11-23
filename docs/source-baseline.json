@@ -1,0 +1,491 @@
+{
+  "source_root": "C:\\Users\\user\\Desktop\\ahfzk\\cctv-app",
+  "head": "bc0258cd0ab51020dc42af9d1514c1c7185a66fc",
+  "files": [
+    {
+      "source": "notebook-b\\central-server\\.gitignore",
+      "target": "server\\.gitignore",
+      "sha256": "df602ff16f994b85f29cc5a9d48bd06dda41661d4aad387ff0d6bc806d58d5b8"
+    },
+    {
+      "source": "notebook-b\\central-server\\accounts.py",
+      "target": "server\\accounts.py",
+      "sha256": "478129bfc63c5f5a11e255b49c87b965a76c3271df1ed2be4f6e1d5c0bab0974"
+    },
+    {
+      "source": "notebook-b\\central-server\\adapter.py",
+      "target": "server\\adapter.py",
+      "sha256": "1c9cd8dd75c9d44071eb6d615b107e1f1d0ba32f526f674018cf4ac1ce757933"
+    },
+    {
+      "source": "notebook-b\\central-server\\app.py",
+      "target": "server\\app.py",
+      "sha256": "80875828e5e5bb7bc1db343a89fb721e20e31660fbc6aa39ed3fc21ad047daf1"
+    },
+    {
+      "source": "notebook-b\\central-server\\attachments.py",
+      "target": "server\\attachments.py",
+      "sha256": "c3b116fce744c73985a53d968889c228a98ebd6854a860e1d0e9ae7718d320ba"
+    },
+    {
+      "source": "notebook-b\\central-server\\clips.py",
+      "target": "server\\clips.py",
+      "sha256": "f51224fa5b9ba68fa2c986a95af7fcf10f198877067863cf141cf6cf5442924d"
+    },
+    {
+      "source": "notebook-b\\central-server\\config.py",
+      "target": "server\\config.py",
+      "sha256": "a8d0f11c1dea688b01c8440f814b0aaf07f0a35e3b20ec4eea71f665d6b31ed2"
+    },
+    {
+      "source": "notebook-b\\central-server\\configure.py",
+      "target": "server\\configure.py",
+      "sha256": "06326542cfdb37359962892fc98d3f298ab4124d66282e1a24aea38de964561b"
+    },
+    {
+      "source": "notebook-b\\central-server\\dispatch.py",
+      "target": "server\\dispatch.py",
+      "sha256": "bf4c2cb1cd15e377ce338cbb90bdfab9a4cac7e6f5d8477510e97fadb568380d"
+    },
+    {
+      "source": "notebook-b\\central-server\\doctor.py",
+      "target": "server\\doctor.py",
+      "sha256": "af449703933dacb433b9e34a5efdf7c0940034c8c3d91e3cb56adad98704bdc5"
+    },
+    {
+      "source": "notebook-b\\central-server\\evidence.py",
+      "target": "server\\evidence.py",
+      "sha256": "5a899a52eb419d6da483218ebeac7b1a4571ab280cbf2f3d106fc1762c05b762"
+    },
+    {
+      "source": "notebook-b\\central-server\\exports.py",
+      "target": "server\\exports.py",
+      "sha256": "18c74cc07d022187c45141f8735e8f56ed7f021e623d72676c44089ebb70d955"
+    },
+    {
+      "source": "notebook-b\\central-server\\guidance.py",
+      "target": "server\\guidance.py",
+      "sha256": "01673b180979aa853c4edaa31066f553cf0b4318af0a4e66e3ba4ad125eaf2b2"
+    },
+    {
+      "source": "notebook-b\\central-server\\intelligence.py",
+      "target": "server\\intelligence.py",
+      "sha256": "00d78ca0c468d48a9b814df50d6080d4c3160a7f28c4ab16b993d41dc5d53d13"
+    },
+    {
+      "source": "notebook-b\\central-server\\media.py",
+      "target": "server\\media.py",
+      "sha256": "d3b622bbed9409e92dd07d0525a3d14b82f369c50ee2ebb06ead8079c37fa75b"
+    },
+    {
+      "source": "notebook-b\\central-server\\models.py",
+      "target": "server\\models.py",
+      "sha256": "7c5f84b9f3925206459ef568256729e69c1e6427c036d16effe6de87884408e4"
+    },
+    {
+      "source": "notebook-b\\central-server\\public_catalog.py",
+      "target": "server\\public_catalog.py",
+      "sha256": "9af743ea0f21188925f98c58cf234413c964de65b7844d58da68265e5dfcd3f6"
+    },
+    {
+      "source": "notebook-b\\central-server\\README.md",
+      "target": "server\\README.md",
+      "sha256": "c7bcb969ad96b00d14226efefd513fc9e1e75dbd8abae5fc3ecf17a8fddc8ef6"
+    },
+    {
+      "source": "notebook-b\\central-server\\requirements-ai.txt",
+      "target": "server\\requirements-ai.txt",
+      "sha256": "a40c82d493d5e317b9525c8445e9a319ef7fd483d6893557099c1925b5691383"
+    },
+    {
+      "source": "notebook-b\\central-server\\requirements-dev.lock",
+      "target": "server\\requirements-dev.lock",
+      "sha256": "0e30fb59c8cc899d0a4147905272ca0f9e0c89dd0c24acf4ea734f5218d89156"
+    },
+    {
+      "source": "notebook-b\\central-server\\requirements-dev.txt",
+      "target": "server\\requirements-dev.txt",
+      "sha256": "4ba538998fef5f1e36c33f16d626b2757b49103a59abef0dae663d3d83f54a17"
+    },
+    {
+      "source": "notebook-b\\central-server\\requirements.txt",
+      "target": "server\\requirements.txt",
+      "sha256": "1f4f514920586cc16c4877d99137a9772db74798020b3d06909505a1ef9ce7a9"
+    },
+    {
+      "source": "notebook-b\\central-server\\server.py",
+      "target": "server\\server.py",
+      "sha256": "8d490e01ef38699928b7f6901316a6374e82a37201ba82620722c54d3c4696fe"
+    },
+    {
+      "source": "notebook-b\\central-server\\setup_models.py",
+      "target": "server\\setup_models.py",
+      "sha256": "dfce2b83d6878a4028e264a7e49b68cb3ec68b87dcb1a921e18ab99674ccbb2d"
+    },
+    {
+      "source": "notebook-b\\central-server\\setup_tools.py",
+      "target": "server\\setup_tools.py",
+      "sha256": "ad8ef92e1ac69286dfc9d48ca4ac8f186ad32662c3bc6cbccb699eb04f0b110b"
+    },
+    {
+      "source": "notebook-b\\central-server\\start.ps1",
+      "target": "server\\start.ps1",
+      "sha256": "70c8079335c22464ec58e17bd3ced28ad77ea4693628306ff10e07db57fc5bb5"
+    },
+    {
+      "source": "notebook-b\\central-server\\store.py",
+      "target": "server\\store.py",
+      "sha256": "b2291f7794442d4844999612a328e8cd3e224e9413ee6b25b245e1526fe9b99c"
+    },
+    {
+      "source": "notebook-b\\central-server\\verify_connection.py",
+      "target": "server\\verify_connection.py",
+      "sha256": "6b93e0817644f96b7398d2df5b21e4dd3f1310953bc19b7c6fab3bf02f25b7dc"
+    },
+    {
+      "source": "notebook-b\\central-server\\vision.py",
+      "target": "server\\vision.py",
+      "sha256": "670fed918831b68ca092c652d4d68b5a8b1ced38b10957af721628fcee103da7"
+    },
+    {
+      "source": "notebook-b\\central-server\\worker.py",
+      "target": "server\\worker.py",
+      "sha256": "2ebbf5e60c4ce7bafd97f9e1b6f3b3e02fd77aeebfc2b51502c47d193a5cae98"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\conftest.py",
+      "target": "server\\tests\\conftest.py",
+      "sha256": "5304ee5bfdb9cac1d7288cf7ecfc7534e844cea22a8d4f3e2e41c78029a5d860"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_catalog_api.py",
+      "target": "server\\tests\\test_catalog_api.py",
+      "sha256": "58e6484a731fcda436638bfde4de15b99ea063261cd3671cb9b673a0c481e0d0"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_config.py",
+      "target": "server\\tests\\test_config.py",
+      "sha256": "29823ae4dbbfce06faf05179d69f2aa18b56a7413e484821cb54ae6b87a8facd"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_demo_sources.py",
+      "target": "server\\tests\\test_demo_sources.py",
+      "sha256": "d1a1b197678477e010daeb2a5b1ed54b95d40318dde8b254ccdc9d4ee286eef1"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_dispatch.py",
+      "target": "server\\tests\\test_dispatch.py",
+      "sha256": "2fdba6f0f83a7880707e233b6ba1b0c486a66fc6618c0396a1fc4c7a6c526ed4"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_evidence.py",
+      "target": "server\\tests\\test_evidence.py",
+      "sha256": "030db5f9a4ef57f237b368cb9a3f5f76afa2aa101aeb7fc5b7c44f7ec96f79e8"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_exports.py",
+      "target": "server\\tests\\test_exports.py",
+      "sha256": "700fa62bbcfae691d73d04548b1344694227f95b70fbc3eeaf16ae895c23cd98"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_guidance.py",
+      "target": "server\\tests\\test_guidance.py",
+      "sha256": "5b6dea876906fc00f5d87f7a6996a6a1384ffde7df68d4b0bda52b0ed0a04700"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_intelligence.py",
+      "target": "server\\tests\\test_intelligence.py",
+      "sha256": "1ccadc1e028214af41e11f5c77d0aa08ed97f731c6e23652e9c8e35609575321"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_live_http.py",
+      "target": "server\\tests\\test_live_http.py",
+      "sha256": "427ab1e8d2219a46cb2875714282a8fac80f89c2becb410c24608a56726365d1"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_pipeline.py",
+      "target": "server\\tests\\test_pipeline.py",
+      "sha256": "082bff8e13e899bbfbd9e31ee506d01bea3cab763895f21ecbb6279d6549e477"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_preserve.py",
+      "target": "server\\tests\\test_preserve.py",
+      "sha256": "13b8ed2ba67627e204b72f1e146708edcdd269318874d42001ff80305742c3b6"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_public_catalog.py",
+      "target": "server\\tests\\test_public_catalog.py",
+      "sha256": "cfac1e5af3dcfdd44c926b451220e888baf332485085a98c372fbb2e11c6878e"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_reporter_app.py",
+      "target": "server\\tests\\test_reporter_app.py",
+      "sha256": "122007edd33fed2c70b65e87ed7cd8ae0e26276d0a6f0b71c76b017832cdb841"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_server.py",
+      "target": "server\\tests\\test_server.py",
+      "sha256": "c51646b11236a21f33ef5a867e5c9d90db8292432ef313486d48b4779c750c20"
+    },
+    {
+      "source": "notebook-b\\central-server\\tests\\test_vision.py",
+      "target": "server\\tests\\test_vision.py",
+      "sha256": "baa83109e8d765c64456f5858a1200d10a6f6f09694d72450ee91a3919627579"
+    },
+    {
+      "source": "notebook-b\\admin-web\\.gitignore",
+      "target": "web\\.gitignore",
+      "sha256": "1f08d608277cfb489f6e966dbc6d46210a8e375c29cb5795f500c3c370dbddb6"
+    },
+    {
+      "source": "notebook-b\\admin-web\\eslint.config.mjs",
+      "target": "web\\eslint.config.mjs",
+      "sha256": "275a07c13fc7c83a652efcfa9fb6a207c451a2f5088e6793415ce44281285720"
+    },
+    {
+      "source": "notebook-b\\admin-web\\next-env.d.ts",
+      "target": "web\\next-env.d.ts",
+      "sha256": "1b59d4c6b83807db275d43f3cf2cc8e9323f465fab764eea091cc5becd5bad37"
+    },
+    {
+      "source": "notebook-b\\admin-web\\next.config.ts",
+      "target": "web\\next.config.ts",
+      "sha256": "fb56dfc618a24da733de93168779e4efe81ab1e0e3ea978a5ecf8f12c6c111ef"
+    },
+    {
+      "source": "notebook-b\\admin-web\\package-lock.json",
+      "target": "web\\package-lock.json",
+      "sha256": "f9f95f948077cf4fc833dae96bde67314418f78476b1f63da980085b186ad3c7"
+    },
+    {
+      "source": "notebook-b\\admin-web\\package.json",
+      "target": "web\\package.json",
+      "sha256": "b0128518b7b457122df392b8571a22ece44f46097a2ad5d2b1c0c1b4a74e3ae4"
+    },
+    {
+      "source": "notebook-b\\admin-web\\proxy.ts",
+      "target": "web\\proxy.ts",
+      "sha256": "dbea1bb78e6bc6dbf6fed64638fab89e78e08b3e72995eb81da8211e45e5dd2e"
+    },
+    {
+      "source": "notebook-b\\admin-web\\README.md",
+      "target": "web\\README.md",
+      "sha256": "8657017623a07b855f3a2670463a5e2280bf4ad2aaa09347e30fa013c6a9206d"
+    },
+    {
+      "source": "notebook-b\\admin-web\\start.ps1",
+      "target": "web\\start.ps1",
+      "sha256": "09beddda8eca9be8ed44054ae8c7498b8c1b9714220a924541e47aef7b4c3c2b"
+    },
+    {
+      "source": "notebook-b\\admin-web\\tsconfig.json",
+      "target": "web\\tsconfig.json",
+      "sha256": "be18523b23b78b6e1a876ddd107d330f0168bddf09d751b57e0b5edce69c66f3"
+    },
+    {
+      "source": "notebook-b\\admin-web\\.playwright-cli\\page-2026-11-03T04-55-23-892Z.yml",
+      "target": "web\\.playwright-cli\\page-2026-11-03T04-55-23-892Z.yml",
+      "sha256": "c83aa510f1c3bd3d9c304f72140a2d3dd11245cc1d12c9ba744617a9c19302e3"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\favicon.ico",
+      "target": "web\\app\\favicon.ico",
+      "sha256": "c28fdd2a4f31e2dc64f653962286da5c82a4cdfc518b242d32812c624e9a19a4"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\globals.css",
+      "target": "web\\app\\globals.css",
+      "sha256": "f89fe5c2063e178ce2070e53da0600d4ebbd163b7284ce538287a14a3a06f1d0"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\layout.tsx",
+      "target": "web\\app\\layout.tsx",
+      "sha256": "eba423ca3e0d0ad02a9150fd4ad6d35a67a8b382f828a73c3b2f69abf99b8891"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\camera-registry.tsx",
+      "target": "web\\components\\camera-registry.tsx",
+      "sha256": "7e00f6caba5b81edfcaa48cb200a3d6af759de7e21a15670ef23e71f2547bbfd"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\chart-map.tsx",
+      "target": "web\\components\\chart-map.tsx",
+      "sha256": "3318fbfa7e786e9613f61c73b38169c01c4c7c3151dd9045ad42238f77aaa03b"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\console-nav.tsx",
+      "target": "web\\components\\console-nav.tsx",
+      "sha256": "bce581d98840c10e0db3dc1698fee9c9692723a92ea45fbfaecf0179354db396"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\console-tabs.tsx",
+      "target": "web\\components\\console-tabs.tsx",
+      "sha256": "24247c9b443b06a6a3ad82db71c238b9d713c4cd9c607ce3400618e3d8e7b852"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\console.tsx",
+      "target": "web\\components\\console.tsx",
+      "sha256": "de18f9acb87375c0695a60badfe4e0e0eeffd281864c2cc4ac845df7ab6dfbb8"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\demo-report-form.tsx",
+      "target": "web\\components\\demo-report-form.tsx",
+      "sha256": "a35f150eac222c0b20d4f586eafaeaef817c2dff75fbee662294f99818127ec0"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\dispatch-panel.tsx",
+      "target": "web\\components\\dispatch-panel.tsx",
+      "sha256": "10af6b2aed0635b71b60a6f801dd0decd32176da8623cf74372eacc8444c1dd2"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\evidence-viewer.tsx",
+      "target": "web\\components\\evidence-viewer.tsx",
+      "sha256": "9e79201b1c3b38fd613ec6f504b55f3a223f9c21a77403bde2c3118287d28800"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\live-evidence.tsx",
+      "target": "web\\components\\live-evidence.tsx",
+      "sha256": "aa7a9bf1cc23f5d78d13016bba14e32fbedfea5b2473ae479b338c6ae80a6424"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\live-timeline.tsx",
+      "target": "web\\components\\live-timeline.tsx",
+      "sha256": "6e55c536f2c540c65cd65d101b6b9d702cec498a268d18e28881e924d2bf9f7d"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\live-wall.tsx",
+      "target": "web\\components\\live-wall.tsx",
+      "sha256": "1856b2dced8381ee32264c6d8908b1ed75246fc18b8bb7083e410b7850bacb0e"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\logout-button.tsx",
+      "target": "web\\components\\logout-button.tsx",
+      "sha256": "e4b21f959f686151e486263c556e4a9c4f8e96051ff871ff8f156ffcdd1c88a8"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\metrics-board.tsx",
+      "target": "web\\components\\metrics-board.tsx",
+      "sha256": "53cf663aee06ef73613687ed7884eb10af0c35579df051c679e6ea3e0499a985"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\report-guidance.tsx",
+      "target": "web\\components\\report-guidance.tsx",
+      "sha256": "ebe3b7ec78fdddbdb5378acca0000dc6da751a353bb3b8ab28471da6e6008b01"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\report-panel.tsx",
+      "target": "web\\components\\report-panel.tsx",
+      "sha256": "d934a00a10e106364576b281884e969b108b99a44b07e9a9b7279188beab92a2"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\report-queue.tsx",
+      "target": "web\\components\\report-queue.tsx",
+      "sha256": "234df8e78222fa9ab5a6eff9b739583e731b890ebdc9dd0a6bd5e8ed1c599a77"
+    },
+    {
+      "source": "notebook-b\\admin-web\\components\\urgent-banner.tsx",
+      "target": "web\\components\\urgent-banner.tsx",
+      "sha256": "d402990e2971b91fcfd9b5d88df01d15ec1724d7e99d78513dc26a34e1dcf864"
+    },
+    {
+      "source": "notebook-b\\admin-web\\lib\\api.ts",
+      "target": "web\\lib\\api.ts",
+      "sha256": "fb5f36fab49b9ae5f45a7946a43f8ed884723dcd267101856e1e933b051efab8"
+    },
+    {
+      "source": "notebook-b\\admin-web\\lib\\labels.ts",
+      "target": "web\\lib\\labels.ts",
+      "sha256": "0799a27431096782cd95f19594aa7e69190adf79facdaa5e1260a0a866047d04"
+    },
+    {
+      "source": "notebook-b\\admin-web\\lib\\live-log.ts",
+      "target": "web\\lib\\live-log.ts",
+      "sha256": "0c50631ebcc4d2b5c34da4fae043389d0306a766ddeb2aa82c1d463eab116203"
+    },
+    {
+      "source": "notebook-b\\admin-web\\lib\\live.ts",
+      "target": "web\\lib\\live.ts",
+      "sha256": "4cc7bab44d4dcd78fe4c93432ad7f89dbf133a917e1300e1745b966f78af21c5"
+    },
+    {
+      "source": "notebook-b\\admin-web\\lib\\server.ts",
+      "target": "web\\lib\\server.ts",
+      "sha256": "097983ed671f5df69445523c20beac2bacd0c240d4c8236847727f5a54a84f36"
+    },
+    {
+      "source": "notebook-b\\admin-web\\lib\\urgent.ts",
+      "target": "web\\lib\\urgent.ts",
+      "sha256": "ec1bc804c893e9b90877440d9f650b0acc97e95c3b4f3d86c94a95fca8446184"
+    },
+    {
+      "source": "notebook-b\\admin-web\\tests\\evidence-proxy.js",
+      "target": "web\\tests\\evidence-proxy.js",
+      "sha256": "ad08b5033d70958e3d4511f1f8c538b447e03bb999bf597de86698412a8b7659"
+    },
+    {
+      "source": "notebook-b\\admin-web\\tests\\evidence-ui.js",
+      "target": "web\\tests\\evidence-ui.js",
+      "sha256": "143e2fb63a3cd9534cebf52dcdedcb497da66fff8260ead0243a79cf607c10c4"
+    },
+    {
+      "source": "notebook-b\\admin-web\\tests\\guidance-ui.js",
+      "target": "web\\tests\\guidance-ui.js",
+      "sha256": "9660d8782c48be96c219bc9922d09aa3d0e714a0d73d90bb3859623deadc0a26"
+    },
+    {
+      "source": "notebook-b\\admin-web\\tests\\live-wall-ui.js",
+      "target": "web\\tests\\live-wall-ui.js",
+      "sha256": "9db1dcd0be55fd92de7b5dbb8323ce54fdfbad359f07cd9e0ce0b5f065d81d12"
+    },
+    {
+      "source": "notebook-b\\admin-web\\tests\\response-ui.js",
+      "target": "web\\tests\\response-ui.js",
+      "sha256": "2f444cca74b7db1ef89ae09c566a51a46640fd43987aa623a8d9146309cc1263"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\(console)\\layout.tsx",
+      "target": "web\\app\\(console)\\layout.tsx",
+      "sha256": "7fd206f775397ed7aefd7a8bf9931b522fd7fe945c40a381d46800eccf402333"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\(console)\\page.tsx",
+      "target": "web\\app\\(console)\\page.tsx",
+      "sha256": "fa2fa8f9d82c4ce524732087bb2f3e479778c64b696304aedc68ea2e1a302d29"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\live\\page.tsx",
+      "target": "web\\app\\live\\page.tsx",
+      "sha256": "c2d758d59a8e82dcf6b75976d091afd1d8139e553a99c30c5b8bec008d4bd1ce"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\login\\login-form.tsx",
+      "target": "web\\app\\login\\login-form.tsx",
+      "sha256": "177eea0d0872162fb60a0439c4b252eb32e2168289efb5578298fd6a00e30ade"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\login\\page.tsx",
+      "target": "web\\app\\login\\page.tsx",
+      "sha256": "b045492f6aee71b30dbb709ebd7a5458f03dbd64ba2593845b4ffb89cd3c49bf"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\api\\session\\route.ts",
+      "target": "web\\app\\api\\session\\route.ts",
+      "sha256": "fb470d692e2f5a48802b9504a1473bee253ffe968b472990f086d045bd350d0b"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\api\\b\\[...path]\\route.ts",
+      "target": "web\\app\\api\\b\\[...path]\\route.ts",
+      "sha256": "cfdb5ad48f5e8d29222c6a0212a912fd1a00f50e9eba2f327259188ef377bc1b"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\(console)\\cameras\\page.tsx",
+      "target": "web\\app\\(console)\\cameras\\page.tsx",
+      "sha256": "8452ad7d940d714072af65e1437adca7436dd22623e2da7b75015f4022160826"
+    },
+    {
+      "source": "notebook-b\\admin-web\\app\\(console)\\metrics\\page.tsx",
+      "target": "web\\app\\(console)\\metrics\\page.tsx",
+      "sha256": "541f98bea2dcb809181e722a69e83f1d81e671c44ed9d80ffcebdfe26deb9475"
+    }
+  ]
+}

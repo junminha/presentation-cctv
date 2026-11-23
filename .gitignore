@@ -1,0 +1,14 @@
+.venv/
+node_modules/
+.next/
+runtime/
+.superpowers/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+.env.local
+test-results/
+playwright-report/
+output/
+server/tools/
