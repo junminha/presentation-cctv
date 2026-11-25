@@ -264,9 +264,11 @@ def install_demo(app, settings):
         kind, content_type, extension = detected
         with world().lock:
             valid(data.get("generation"))
-            state = world().snapshot_at(data["captured_at"])
+            state = world().snapshot_at(
+                data["captured_at"], data.get("revision") if kind == "image" else None
+            )
             visible = (
-                [e["id"] for e in visible_incidents(data, state)]
+                [e["id"] for e in visible_incidents({**data, "kind": kind}, state)]
                 if kind in ("image", "video")
                 else []
             )
@@ -287,6 +289,7 @@ def install_demo(app, settings):
                 "kind": kind,
                 "content_type": content_type,
                 "visible": visible,
+                "photo_framing": kind == "image",
                 "filename": path.name,
             }
             with world().connect() as db:

@@ -38,9 +38,12 @@ def decide(report, captures, world):
     warnings, linked = [], None
     if captures and not photos:
         warnings.append("첨부 사진에 확인 가능한 사건 장면이 보이지 않습니다.")
-    matching = [e for e in active if e["type"] == claimed]
     photo_events = [e for e in active if e["id"] in photos]
-    if claimed and len(matching) == 1:
+    matching = [e for e in (photo_events if photos else active) if e["type"] == claimed]
+    if len(photo_events) > 1:
+        case = "AMBIGUOUS"
+        warnings.append("첨부 사진에 여러 장면이 있어 사건을 확정하지 않았습니다.")
+    elif claimed and len(matching) == 1:
         linked, case = matching[0]["id"], "MATCH"
     elif not text and len(photo_events) == 1:
         linked, claimed, case = (
@@ -67,12 +70,11 @@ def decide(report, captures, world):
     else:
         case = "NO_EVIDENCE"
         warnings.append("신고 내용과 자료만으로 사건을 특정하지 못했습니다.")
-    if photos and linked and linked not in photos:
-        warnings.append("신고 위치의 사건과 첨부 사진의 장면이 일치하지 않습니다.")
+    observed = photo_events or active
     return dict(
         case=case,
         claimed_type=claimed or "OTHER",
-        observed_types=[e["type"] for e in active],
+        observed_types=[e["type"] for e in observed],
         linked_incident_id=linked,
         capture_findings=[
             SCENARIO[e["type"]]["finding"]
@@ -80,7 +82,7 @@ def decide(report, captures, world):
             if e["id"] in photos
         ],
         warnings=warnings,
-        nearby=active,
+        nearby=observed,
     )
 
 
@@ -196,6 +198,19 @@ class Pipeline:
                 )
             ]
         captures = [c for c in captures if c.get("report_id") == report["report_id"]]
+        for capture in captures:
+            if capture["kind"] != "image" or capture.get("photo_framing"):
+                continue
+            try:
+                shot = self.world.snapshot_at(
+                    capture["captured_at"], capture.get("revision")
+                )
+            except ValueError:
+                capture["visible"] = []
+            else:
+                capture["visible"] = [
+                    event["id"] for event in visible_incidents(capture, shot)
+                ]
         decision = decide(report, captures, scene)
         incident = decision["claimed_type"]
         result.update(
@@ -224,7 +239,8 @@ class Pipeline:
         stage("CLASSIFIED", 0.12)
         self.adapter.sync_store(self.store)
         base, attempts, found = report["radius_m"], [], []
-        targets = {e["id"] for e in decision["nearby"]}
+        linked = decision["linked_incident_id"]
+        targets = {linked} if linked else {e["id"] for e in decision["nearby"]}
         for step in range(params.get("expand_steps", 2) + 1):
             radius = base + step * 100
             found = candidates({**report, "radius_m": radius}, scene)

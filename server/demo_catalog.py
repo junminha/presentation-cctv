@@ -48,6 +48,8 @@ def blocked(a, b, city=None):
 
 
 def visible_incidents(view, world):
+    if view.get("kind") == "image":
+        return photo_subjects(view, world)
     pose = view.get("pose", view)
     result = []
     for event in world["incidents"]:
@@ -76,6 +78,51 @@ def visible_incidents(view, world):
         ):
             result.append({**event, "distance_m": round(distance, 2)})
     return result
+
+
+def photo_subjects(view, world):
+    """Project incident centers into the photographed perspective, then compare prominence."""
+    pose = view.get("pose", view)
+    yaw, pitch = pose.get("yaw", 0), pose.get("pitch", 0)
+    sin_yaw, cos_yaw = math.sin(yaw), math.cos(yaw)
+    sin_pitch, cos_pitch = math.sin(pitch), math.cos(pitch)
+    tan_horizontal = math.tan(math.radians(view.get("fov", 107.5) / 2))
+    tan_vertical = tan_horizontal * view.get("height", 360) / view.get("width", 640)
+    city = LEGACY_CITY if world.get("city_version") == "1.0" else CITY
+    subject_heights = {"FALL_SUSPECTED": 0.25, "POTHOLE": 0.06, "VANDALISM": 0.45}
+    subjects = []
+    for event in world["incidents"]:
+        if event["status"] != "active":
+            continue
+        point = event["position"]
+        dx, dz = point["x"] - pose["x"], point["z"] - pose["z"]
+        distance = math.hypot(dx, dz)
+        if distance >= pose.get("range", view.get("range", 120)):
+            continue
+        height = point.get("y", 0) + subject_heights.get(event["type"], 0.8)
+        dy = height - pose.get("y", 1.7)
+        ahead = sin_yaw * dx + cos_yaw * dz
+        depth = cos_pitch * ahead + sin_pitch * dy
+        if depth <= 0.1:
+            continue
+        u = (cos_yaw * dx - sin_yaw * dz) / (depth * tan_horizontal)
+        v = (cos_pitch * dy - sin_pitch * ahead) / (depth * tan_vertical)
+        if abs(u) > 1 or abs(v) > 1 or blocked(pose, point, city):
+            continue
+        center_distance = math.hypot(u, v)
+        # Depth estimates on-screen size. Off-center and similarly sized subjects need review.
+        cost = depth * (1 + 4 * center_distance**2)
+        subjects.append(
+            (cost, center_distance, {**event, "distance_m": round(distance, 2)})
+        )
+    subjects.sort(key=lambda subject: subject[0])
+    if (
+        len(subjects) > 1
+        and subjects[0][1] <= 0.6
+        and 2 * subjects[0][0] <= subjects[1][0]
+    ):
+        return [subjects[0][2]]
+    return [event for _, _, event in subjects]
 
 
 def camera_rows():

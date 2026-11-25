@@ -1,5 +1,5 @@
 from world import generate_world
-from demo_catalog import SCENARIO, geo
+from demo_catalog import SCENARIO, geo, visible_incidents
 from simulation import decide
 
 
@@ -32,3 +32,62 @@ def test_unrelated_photo_does_not_override_claim():
     result = decide(report, [{"visible": []}], w)
     assert "사진" in " ".join(result["warnings"])
     assert result["linked_incident_id"] == event["id"]
+
+
+def incident(incident_id, category, x, z):
+    return {
+        "id": incident_id,
+        "type": category,
+        "status": "active",
+        "position": {"x": x, "y": 0, "z": z},
+    }
+
+
+def test_photo_of_fallen_person_ignores_distant_bench_in_background():
+    person = incident("person", "FALL_SUSPECTED", -27, 15)
+    bench = incident("bench", "VANDALISM", -19, -63)
+    pothole = incident("pothole", "POTHOLE", 51, -63)
+    world = {"incidents": [bench, person, pothole]}
+    view = {
+        "kind": "image",
+        "fov": 107.5,
+        "width": 640,
+        "height": 360,
+        "pose": {"x": -27.58, "y": 1.7, "z": 23.28, "yaw": -135.04, "pitch": -0.1734},
+    }
+    subjects = [event["id"] for event in visible_incidents(view, world)]
+    result = decide(report_at(person, ""), [{"visible": subjects}], world)
+
+    assert result["case"] == "PHOTO_MATCH"
+    assert result["linked_incident_id"] == "person"
+    assert result["claimed_type"] == "FALL_SUSPECTED"
+    assert result["observed_types"] == ["FALL_SUSPECTED"]
+
+
+def test_photo_of_two_equally_prominent_incidents_stays_ambiguous():
+    person = incident("person", "FALL_SUSPECTED", -187, 1)
+    bench = incident("bench", "VANDALISM", -183, 1)
+    world = {"incidents": [bench, person]}
+    view = {
+        "kind": "image",
+        "pose": {"x": -185, "y": 1.7, "z": -7, "yaw": 0, "pitch": -0.16},
+    }
+    subjects = [event["id"] for event in visible_incidents(view, world)]
+    result = decide(report_at(person, ""), [{"visible": subjects}], world)
+
+    assert set(subjects) == {"bench", "person"}
+    assert result["case"] == "AMBIGUOUS"
+    assert result["linked_incident_id"] is None
+
+
+def test_conflicting_photo_does_not_resolve_the_claimed_nearby_incident():
+    person = incident("person", "FALL_SUSPECTED", -187, 1)
+    bench = incident("bench", "VANDALISM", -183, 1)
+    result = decide(
+        report_at(bench, "벤치가 부서졌어요"),
+        [{"visible": ["person"]}],
+        {"incidents": [bench, person]},
+    )
+
+    assert result["case"] == "TYPE_MISMATCH"
+    assert result["linked_incident_id"] is None
