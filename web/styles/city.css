@@ -895,3 +895,5 @@ kbd {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.incident-label { position: relative; display: block; white-space: nowrap; pointer-events: none; padding: 6px 10px; border-radius: 4px; background: #b93047; color: #fff; font: 700 14px var(--font-pretendard), sans-serif; box-shadow: 0 3px 10px #13334440; }
+.incident-label::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #b93047; }

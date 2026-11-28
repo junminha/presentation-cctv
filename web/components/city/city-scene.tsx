@@ -12,6 +12,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import city from "../../../shared/city.json";
+import scenarios from "../../../shared/scenarios.json";
 import type { CityCamera, Pose, World } from "@/lib/city-types";
 import { CityWorld, Human, LiveTick, type Stride } from "./city-world";
 import { CctvPreview } from "./cctv-preview";
@@ -382,6 +383,7 @@ export function CityScene({
         story={story}
         tick={tick}
       />
+      {mode === "walk" && <IncidentLabels world={world} pose={pose} />}
       {pose.current.view === "third" && mode === "walk" && (
         <PlayerAvatar pose={pose} />
       )}
@@ -403,6 +405,51 @@ export function CityScene({
         <CctvPreview key={story.phase} {...story.feed} paused={world.paused} />
       )}
     </Canvas>
+  );
+}
+const LABELS = Object.fromEntries(scenarios.map((s) => [s.id, s.label]));
+const LABEL_RANGE = 35;
+// DOM overlay only: canvas photos/clips and /render evidence never include these labels.
+function IncidentLabels({
+  world,
+  pose,
+}: {
+  world: World;
+  pose: MutableRefObject<Pose>;
+}) {
+  const [near, setNear] = useState("");
+  const wait = useRef(0);
+  useFrame((_, delta) => {
+    wait.current -= delta;
+    if (wait.current > 0) return;
+    wait.current = 0.25;
+    const { x, z } = pose.current;
+    const ids = world.incidents
+      .filter(
+        (e) =>
+          e.status === "active" &&
+          Math.hypot(e.position.x - x, e.position.z - z) < LABEL_RANGE,
+      )
+      .map((e) => e.id)
+      .join(",");
+    if (ids !== near) setNear(ids);
+  });
+  const shown = near.split(",");
+  return (
+    <>
+      {world.incidents
+        .filter((e) => shown.includes(e.id))
+        .map((e) => (
+          <Html
+            key={e.id}
+            position={[e.position.x, 4.2, e.position.z]}
+            center
+            zIndexRange={[5, 0]}
+          >
+            <span className="incident-label">{LABELS[e.type] ?? "확인 필요"}</span>
+          </Html>
+        ))}
+    </>
   );
 }
 function PlayerAvatar({ pose }: { pose: MutableRefObject<Pose> }) {
