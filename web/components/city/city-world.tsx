@@ -1,5 +1,14 @@
 "use client";
-import { useEffect, useMemo, createContext, useContext } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  createContext,
+  useContext,
+  type MutableRefObject,
+} from "react";
+import { useFrame } from "@react-three/fiber";
 import { Instances, Instance } from "@react-three/drei";
 import * as THREE from "three";
 import city from "../../../shared/city.json";
@@ -28,38 +37,196 @@ function Box({
     </mesh>
   );
 }
+// Live city: per-frame clock from the scene. /render has none and stays on the exact snapshot tick.
+export const LiveTick = createContext<MutableRefObject<number> | null>(null);
+const SnapshotTick = createContext(0);
+function useMotion(apply: (t: number) => void) {
+  const live = useContext(LiveTick);
+  const tick = useContext(SnapshotTick);
+  useLayoutEffect(() => apply(live ? live.current : tick));
+  useFrame(() => {
+    if (live) apply(live.current);
+  });
+}
+export type Stride = { phase: number; amount: number };
+function Limb({
+  limb,
+  p,
+  s,
+  c,
+}: {
+  limb: MutableRefObject<THREE.Group | null>;
+  p: [number, number, number];
+  s: [number, number, number];
+  c: string;
+}) {
+  // Pivot at the joint (top of the limb) so swings read as shoulders and hips.
+  return (
+    <group ref={limb} position={p}>
+      <mesh position={[0, -s[1] / 2, 0]} castShadow>
+        <boxGeometry args={s} />
+        <meshLambertMaterial color={c} />
+      </mesh>
+    </group>
+  );
+}
 function Human({
   x = 0,
   z = 0,
   lying = false,
   color = "#CE6D44",
-  phase = 0,
+  motion,
+  offset = 0,
+  stride,
 }: {
   x?: number;
   z?: number;
   lying?: boolean;
   color?: string;
-  phase?: number;
+  motion?: "threat" | "smoke";
+  offset?: number;
+  stride?: MutableRefObject<Stride>;
 }) {
+  const body = useRef<THREE.Group>(null);
+  const armL = useRef<THREE.Group>(null);
+  const armR = useRef<THREE.Group>(null);
+  const legL = useRef<THREE.Group>(null);
+  const legR = useRef<THREE.Group>(null);
+  useMotion((t) => {
+    if (!body.current || !armL.current || !armR.current || !legL.current || !legR.current)
+      return;
+    if (motion === "threat") {
+      // Non-graphic argument: alternating raised, pointing arms and a tense bob.
+      const a = t * 4.2 + offset;
+      armL.current.rotation.x = -1.25 - Math.max(0, Math.sin(a)) * 0.5;
+      armR.current.rotation.x = -0.5 - Math.max(0, Math.sin(a + Math.PI)) * 0.9;
+      body.current.position.y = 0.14 + Math.abs(Math.sin(a)) * 0.05;
+      return;
+    }
+    if (motion === "smoke") {
+      // Hand to mouth every few seconds, resting in between.
+      const lift = Math.max(0, Math.sin(t * 0.9 + offset)) ** 0.6;
+      armR.current.rotation.x = -2.05 * lift;
+      armR.current.rotation.z = -0.55 * lift;
+      return;
+    }
+    const step = stride?.current;
+    const swing = step ? Math.sin(step.phase) * 0.55 * step.amount : 0;
+    armL.current.rotation.x = swing;
+    armR.current.rotation.x = -swing;
+    legL.current.rotation.x = -swing;
+    legR.current.rotation.x = swing;
+  });
   return (
     <BoxBatch.Provider value={false}>
       <group
-        position={[x, lying ? 0.5 : 0.14, z]}
+        ref={body}
+        position={[x, lying ? 0.32 : 0.14, z]}
         rotation-z={lying ? Math.PI / 2 : 0}
       >
-        <mesh position={[0, 1.65, 0]} castShadow>
-          <sphereGeometry args={[0.25, 10, 8]} />
+        <mesh position={[0, 1.67, 0]} castShadow>
+          <sphereGeometry args={[0.24, 12, 10]} />
           <meshStandardMaterial color="#d1a481" />
         </mesh>
-        <Box p={[0, 1.08, 0]} s={[0.56, 0.7, 0.35]} c={color} />
-        <Box p={[-0.17, 0.38, 0]} s={[0.22, 0.76, 0.25]} c="#263E50" />
-        <Box p={[0.17, 0.38, 0]} s={[0.22, 0.76, 0.25]} c="#263E50" />
-        <group rotation-z={Math.sin(phase) * 0.35}>
-          <Box p={[-0.4, 1.05, 0]} s={[0.18, 0.68, 0.2]} c={color} />
-        </group>
-        <Box p={[0.4, 1.05, 0]} s={[0.18, 0.68, 0.2]} c={color} />
+        <mesh position={[0, 1.7, -0.02]}>
+          <sphereGeometry args={[0.25, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshLambertMaterial color="#2d2a28" />
+        </mesh>
+        <Box p={[0, 1.07, 0]} s={[0.54, 0.66, 0.32]} c={color} />
+        <Limb limb={armL} p={[-0.36, 1.38, 0]} s={[0.16, 0.64, 0.18]} c={color} />
+        <Limb limb={armR} p={[0.36, 1.38, 0]} s={[0.16, 0.64, 0.18]} c={color} />
+        <Limb limb={legL} p={[-0.14, 0.76, 0]} s={[0.21, 0.76, 0.24]} c="#263E50" />
+        <Limb limb={legR} p={[0.14, 0.76, 0]} s={[0.21, 0.76, 0.24]} c="#263E50" />
       </group>
     </BoxBatch.Provider>
+  );
+}
+// Rising, fading puffs: each loops 0..1 and the wrap happens while fully transparent.
+function Puffs({
+  count,
+  speed,
+  base,
+  colors,
+  size,
+  sway,
+}: {
+  count: number;
+  speed: number;
+  base: [number, number, number];
+  colors: string[];
+  size: number;
+  sway: number;
+}) {
+  const puffs = useRef<(THREE.Mesh | null)[]>([]);
+  useMotion((t) => {
+    puffs.current.forEach((mesh, i) => {
+      if (!mesh) return;
+      const life = (((t * speed + i / count) % 1) + 1) % 1;
+      mesh.position.set(
+        base[0] + Math.sin(t * 1.7 + i * 2.1) * sway * life,
+        base[1] + life * 2.6,
+        base[2],
+      );
+      mesh.scale.setScalar(size * (0.5 + life * 1.3));
+      (mesh.material as THREE.MeshLambertMaterial).opacity =
+        Math.sin(life * Math.PI) * 0.7;
+    });
+  });
+  return (
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <mesh
+          key={i}
+          ref={(m) => {
+            puffs.current[i] = m;
+          }}
+        >
+          <icosahedronGeometry args={[1, 1]} />
+          <meshLambertMaterial
+            color={colors[i % colors.length]}
+            transparent
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+    </>
+  );
+}
+const FLAMES: [number, number, string][] = [
+  [0, 0, "#DB693C"],
+  [0.35, 0.2, "#EC8F3E"],
+  [-0.32, 0.18, "#F4BD53"],
+  [0.05, -0.33, "#EC8F3E"],
+  [0.02, 0.05, "#FFE08A"],
+];
+function Flames() {
+  const flames = useRef<(THREE.Mesh | null)[]>([]);
+  useMotion((t) => {
+    flames.current.forEach((mesh, i) => {
+      if (!mesh) return;
+      const flicker =
+        1 + Math.sin(t * 11 + i * 1.9) * 0.22 + Math.sin(t * 17 + i * 3.1) * 0.12;
+      const height = (i === 0 ? 1.7 : 1.05) * flicker;
+      mesh.scale.set(i === 0 ? 1.25 : 0.9, height, i === 0 ? 1.25 : 0.9);
+      mesh.position.y = 0.8 + height / 2;
+      mesh.rotation.y = t * (0.8 + i * 0.4);
+    });
+  });
+  return (
+    <>
+      {FLAMES.map(([fx, fz, color], i) => (
+        <mesh
+          key={i}
+          ref={(m) => {
+            flames.current[i] = m;
+          }}
+          position={[fx, 1.05, fz]}
+        >
+          <coneGeometry args={[0.34, 1, 6]} />
+          <meshBasicMaterial color={color} transparent opacity={0.9} />
+        </mesh>
+      ))}
+    </>
   );
 }
 function Tree({ x, z }: { x: number; z: number }) {
@@ -77,7 +244,7 @@ function Tree({ x, z }: { x: number; z: number }) {
     </group>
   );
 }
-function IncidentModel({ event, tick }: { event: Incident; tick: number }) {
+function IncidentModel({ event }: { event: Incident }) {
   const { x, z } = event.position;
   const t = event.type,
     resolved = event.status === "resolved";
@@ -139,24 +306,15 @@ function IncidentModel({ event, tick }: { event: Incident; tick: number }) {
         ))}
       {t === "SMOKING" && (
         <>
-          <Human color="#737D94" />
-          {[0, 1, 2].map((i) => (
-            <mesh
-              key={i}
-              position={[
-                0.45 + Math.sin(tick + i) * 0.2,
-                1.8 + i * 0.4 + (tick % 1) * 0.2,
-                0.25,
-              ]}
-            >
-              <sphereGeometry args={[0.12 + i * 0.09, 8, 6]} />
-              <meshStandardMaterial
-                color="#bbc6cc"
-                transparent
-                opacity={0.65 - i * 0.1}
-              />
-            </mesh>
-          ))}
+          <Human color="#737D94" motion="smoke" />
+          <Puffs
+            count={4}
+            speed={0.3}
+            base={[0.08, 1.6, 0.38]}
+            colors={["#c3ccd1"]}
+            size={0.16}
+            sway={0.35}
+          />
         </>
       )}
       {t === "POTHOLE" && (
@@ -188,31 +346,24 @@ function IncidentModel({ event, tick }: { event: Incident; tick: number }) {
       {t === "FIRE_SMOKE" && (
         <>
           <Box p={[0, 0.4, 0]} s={[1.4, 0.8, 1.3]} c="#6F594C" />
-          {[0, 1, 2, 3].map((i) => (
-            <mesh
-              key={i}
-              position={[
-                Math.sin(tick * 3 + i) * 0.25,
-                1 + i * 0.7 + ((tick * 0.7) % 1),
-                0,
-              ]}
-              scale={[1, 1.5, 1]}
-            >
-              <icosahedronGeometry args={[i < 2 ? 0.6 : 0.7 + i * 0.12, 0]} />
-              <meshStandardMaterial
-                color={i < 2 ? (i ? "#F4BD53" : "#DB693C") : "#87949A"}
-                transparent
-                opacity={i < 2 ? 0.95 : 0.55}
-              />
-            </mesh>
-          ))}
+          <Flames />
+          <Puffs
+            count={6}
+            speed={0.22}
+            base={[0, 2.3, 0]}
+            colors={["#9aa6ab", "#b3bdc1", "#87949A"]}
+            size={0.75}
+            sway={1.1}
+          />
         </>
       )}
       {t === "SAFETY_THREAT" && (
         <>
-          <Human x={-0.65} color="#B35859" phase={tick * 5} />
-          <group rotation-y={Math.PI}>
-            <Human x={-0.65} color="#426C85" phase={tick * 5 + 2} />
+          <group position={[-0.7, 0, 0]} rotation-y={Math.PI / 2}>
+            <Human color="#B35859" motion="threat" />
+          </group>
+          <group position={[0.7, 0, 0]} rotation-y={-Math.PI / 2}>
+            <Human color="#426C85" motion="threat" offset={2} />
           </group>
         </>
       )}
@@ -263,7 +414,7 @@ function ModernCityWorld({
     return new THREE.CanvasTexture(canvas);
   }, []);
   return (
-    <>
+    <SnapshotTick.Provider value={atTick}>
       <color attach="background" args={["#DCE8EE"]} />
       <fog attach="fog" args={["#DCE8EE", 160, 650]} />
       <ambientLight intensity={0.8} />
@@ -321,7 +472,7 @@ function ModernCityWorld({
                 </group>
               ))}
             {snapshot.incidents.map((event) => (
-              <IncidentModel key={event.id} event={event} tick={atTick} />
+              <IncidentModel key={event.id} event={event} />
             ))}
             <group position={[-193, 0, -158]}>
               <Box p={[0, 2.4, 0]} s={[0.25, 4.8, 0.25]} c="#19384A" />
@@ -333,7 +484,7 @@ function ModernCityWorld({
           </group>
         </Instances>
       </BoxBatch.Provider>
-    </>
+    </SnapshotTick.Provider>
   );
 }
 type RoadData = (typeof city.roads)[number];

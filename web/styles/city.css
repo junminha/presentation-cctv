@@ -761,7 +761,7 @@ kbd {
 .storyboard-feed-badge { position: absolute; left: 13px; top: 11px; pointer-events: none; color: #fff; background: #193043e8; padding: 4px 6px; font-size: 11px; }
 .story-scene-label { display: block; white-space: nowrap; background: #fafcfd; color: #19384a; padding: 5px 8px; font: 700 11px "JetBrains Mono", monospace; box-shadow: 0 3px 9px #13334438; pointer-events: none; }
 .story-scene-label.selected { color: #fff; background: #b7480d; }
-.story-speech { font-family: var(--font-pretendard), sans-serif; max-width: 240px; white-space: normal; overflow-wrap: anywhere; padding: 9px 12px; border-radius: 12px 12px 12px 0; }
+.story-speech { font-family: var(--font-pretendard), sans-serif; width: max-content; max-width: 240px; white-space: normal; word-break: keep-all; overflow-wrap: break-word; padding: 9px 12px; border-radius: 12px 12px 12px 0; }
 @media (max-width: 1050px) { .storyboard-feed { right: 28px; bottom: 72px; z-index: 21; width: min(40vw, 310px); } }
 .game-loading {
   position: fixed;

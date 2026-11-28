@@ -13,7 +13,7 @@ import {
 import * as THREE from "three";
 import city from "../../../shared/city.json";
 import type { CityCamera, Pose, World } from "@/lib/city-types";
-import { CityWorld, Human } from "./city-world";
+import { CityWorld, Human, LiveTick, type Stride } from "./city-world";
 import { CctvPreview } from "./cctv-preview";
 import type { StoryPhase } from "./report-storyboard";
 
@@ -32,7 +32,20 @@ type StoryShot = {
   };
 };
 
-function framing(origin: GroundPoint, story: StoryShot, yaw: number) {
+type Shot = readonly [readonly number[], readonly number[], number];
+// The subject sits above the CCTV feed: aim past it toward the lens so it rises in frame.
+function lifted([position, look, fov]: Shot, amount: number): Shot {
+  return [
+    position,
+    [
+      look[0] + (position[0] - look[0]) * amount,
+      look[1],
+      look[2] + (position[2] - look[2]) * amount,
+    ],
+    fov,
+  ] as const;
+}
+function framing(origin: GroundPoint, story: StoryShot, yaw: number): Shot {
   const { x, z } = origin;
   if (story.phase === "report")
     return [
@@ -45,42 +58,42 @@ function framing(origin: GroundPoint, story: StoryShot, yaw: number) {
       47,
     ] as const;
   if (story.phase === "radius") {
+    // High enough that the whole search ring fits between the story panel and the phone.
     const radius = Math.min(story.radius, 330);
     return [
-      [x + radius * 0.17, 52 + radius * 2, z + radius * 0.75],
+      [x + radius * 0.3, 60 + radius * 3.3, z + radius * 1.1],
       [x, 0, z],
       50,
     ] as const;
   }
-  const camera = story.cameras.find((item) => story.chosen.includes(item.id));
-  if (story.phase === "focus" && camera) {
-    const sx = Math.sin(camera.yaw),
-      sz = Math.cos(camera.yaw);
-    return [
-      [camera.x - sx * 20 + sz * 28, 40, camera.z - sz * 20 - sx * 28],
-      [camera.x + sx * 27, 2, camera.z + sz * 27],
-      48,
-    ] as const;
-  }
   if (story.phase === "observe") {
     const point = story.incident ?? origin;
-    return [
-      [point.x + 22, 25, point.z + 32],
-      [point.x, 1, point.z],
-      43,
-    ] as const;
+    return lifted(
+      [[point.x + 22, 25, point.z + 32], [point.x, 1, point.z], 43] as const,
+      0.22,
+    );
   }
-  const count = story.cameras.length + 1;
-  const cx = (x + story.cameras.reduce((total, c) => total + c.x, 0)) / count;
-  const cz = (z + story.cameras.reduce((total, c) => total + c.z, 0)) / count;
-  const scale = Math.max(48, Math.min(story.radius, 200));
-  return story.phase === "scan"
-    ? ([[cx - scale * 0.83, scale * 1.2, cz + scale], [cx, 0, cz], 53] as const)
-    : ([
-        [cx + scale * 0.64, scale * 0.96, cz + scale * 0.9],
-        [cx, 0, cz],
-        54,
-      ] as const);
+  const chosen = story.cameras.filter((item) => story.chosen.includes(item.id));
+  const shown = story.phase === "focus" && chosen.length ? chosen : story.cameras;
+  const count = shown.length + 1;
+  const cx = (x + shown.reduce((total, c) => total + c.x, 0)) / count;
+  const cz = (z + shown.reduce((total, c) => total + c.z, 0)) / count;
+  const spread = Math.max(...shown.map((c) => Math.hypot(c.x - x, c.z - z)), 0);
+  if (story.phase === "focus") {
+    // Chosen CCTV and report point together, closer than the ranking shot.
+    const scale = Math.max(42, Math.min(spread * 1.25, 160));
+    return lifted(
+      [[cx - scale * 0.5, scale * 0.95, cz + scale * 0.95], [cx, 0, cz], 50] as const,
+      0.2,
+    );
+  }
+  const scale = Math.max(48, Math.min(Math.max(story.radius, spread), 200));
+  return lifted(
+    story.phase === "scan"
+      ? ([[cx - scale * 0.83, scale * 1.2, cz + scale], [cx, 0, cz], 53] as const)
+      : ([[cx + scale * 0.64, scale * 0.96, cz + scale * 0.9], [cx, 0, cz], 54] as const),
+    0.25,
+  );
 }
 
 declare global {
@@ -97,6 +110,7 @@ function Controller({
   onPose,
   focusPoint,
   story,
+  tick,
 }: {
   world: World;
   pose: MutableRefObject<Pose>;
@@ -104,6 +118,7 @@ function Controller({
   onPose: (p: Pose) => void;
   focusPoint?: GroundPoint | null;
   story?: StoryShot;
+  tick: MutableRefObject<number>;
 }) {
   const { gl, scene } = useThree();
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
@@ -130,13 +145,15 @@ function Controller({
       stageStarted.current = false;
     }
     camera.updateProjectionMatrix();
-  }, [camera, mode]);
+    // Aerial story shots sit ~400m up; the walking fog would wash the city out.
+    if (scene.fog instanceof THREE.Fog) scene.fog.far = mode === "cinematic" ? 1500 : 650;
+  }, [camera, mode, scene]);
   const keys = useRef(new Set<string>());
   const elapsed = useRef(0);
-  const tick = useRef(world.tick);
   useEffect(() => {
-    tick.current = world.tick;
-  }, [world.tick]);
+    // Keep the smooth local clock unless the server's tick has drifted noticeably.
+    if (Math.abs(tick.current - world.tick) > 0.5) tick.current = world.tick;
+  }, [tick, world.tick]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (
@@ -319,6 +336,7 @@ export function CityScene({
   story?: StoryShot;
 }) {
   const high = world.settings.quality === "high";
+  const tick = useRef(world.tick);
   const [autoDpr, setAutoDpr] = useState(1);
   const dpr = high
     ? 1.25
@@ -351,7 +369,9 @@ export function CityScene({
         }
       }}
     >
-      <CityWorld snapshot={world} atTick={world.tick} />
+      <LiveTick.Provider value={tick}>
+        <CityWorld snapshot={world} atTick={world.tick} />
+      </LiveTick.Provider>
       <AdaptiveQuality quality={world.settings.quality} onReduce={setAutoDpr} />
       <Controller
         world={world}
@@ -360,6 +380,7 @@ export function CityScene({
         onPose={onPose}
         focusPoint={focusPoint}
         story={story}
+        tick={tick}
       />
       {pose.current.view === "third" && mode === "walk" && (
         <PlayerAvatar pose={pose} />
@@ -386,14 +407,26 @@ export function CityScene({
 }
 function PlayerAvatar({ pose }: { pose: MutableRefObject<Pose> }) {
   const group = useRef<THREE.Group>(null);
-  useFrame(() => {
+  const stride = useRef<Stride>({ phase: 0, amount: 0 });
+  useFrame((_, delta) => {
     if (!group.current) return;
+    const moved = Math.hypot(
+      pose.current.x - group.current.position.x,
+      pose.current.z - group.current.position.z,
+    );
+    // Stride follows distance walked; the swing eases out when the player stops.
+    stride.current.phase += moved * 2.4;
+    stride.current.amount = THREE.MathUtils.lerp(
+      stride.current.amount,
+      moved > 0.001 ? 1 : 0,
+      Math.min(delta * 10, 1),
+    );
     group.current.position.set(pose.current.x, 0, pose.current.z);
     group.current.rotation.y = pose.current.yaw;
   });
   return (
     <group ref={group}>
-      <Human color="#147D88" />
+      <Human color="#147D88" stride={stride} />
     </group>
   );
 }
@@ -522,7 +555,11 @@ function ReportVisuals({
       )}
       {phase !== "observe" && (
         <>
-          <mesh position={[point.x, 0.57, point.z]} rotation-x={-Math.PI / 2}>
+          <mesh
+            position={[point.x, 0.57, point.z]}
+            rotation-x={-Math.PI / 2}
+            scale={phase === "radius" ? 3 : 1}
+          >
             <ringGeometry args={[2.3, 3.1, 36]} />
             <meshBasicMaterial color="#C4470A" side={THREE.DoubleSide} />
           </mesh>
@@ -556,7 +593,9 @@ function ReportVisuals({
           return (
             <group key={channel.id}>
               <mesh position={[channel.x, 9, channel.z]}>
-                <sphereGeometry args={[active ? 1.7 : 1.15, 14, 10]} />
+                <sphereGeometry
+                  args={[active && phase !== "focus" ? 1.7 : 1.15, 14, 10]}
+                />
                 <meshBasicMaterial color={active ? "#dd751e" : "#267eae"} />
               </mesh>
               {(phase === "scan" || phase === "rank" || phase === "focus") && (
