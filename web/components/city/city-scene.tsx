@@ -606,6 +606,24 @@ function ReportVisuals({
       ? cameras.filter((channel) => chosen.includes(channel.id))
       : cameras;
   const observation = phase === "observe" && incident;
+  // Scene labels follow 3D points; hide any that would sit under or peek out from the HUD.
+  useFrame(() => {
+    const hud = [
+      ...document.querySelectorAll(
+        ".game-topbar, .report-phone, .presentation-panel, .storyboard-feed",
+      ),
+    ].map((element) => element.getBoundingClientRect());
+    document
+      .querySelectorAll<HTMLElement>(".story-scene-label")
+      .forEach((label) => {
+        const r = label.getBoundingClientRect();
+        const covered = hud.some(
+          (h) =>
+            r.left < h.right && r.right > h.left && r.top < h.bottom && r.bottom > h.top,
+        );
+        label.style.visibility = covered ? "hidden" : "";
+      });
+  });
   return (
     <group name="report-story-annotations">
       {phase === "report" && (
