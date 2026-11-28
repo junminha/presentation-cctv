@@ -4,6 +4,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CityMap } from "../map/city-map";
 import { api, type ReportDetail, type ReportSummary } from "@/lib/api";
 import "@/styles/reporter-ui.css";
+import city from "../../../shared/city.json";
+
+// Nearest neighborhood block names the point; virtual city, so no street address exists.
+function placeName([x, z]: number[]) {
+  const block = city.blocks.reduce((a, b) =>
+    Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a,
+  );
+  return `해온동 ${block.zone} 부근 (${Math.round(x)}, ${Math.round(z)})`;
+}
 
 type Shot = { capture_id: string; kind: string; preview: string };
 type Props = {
@@ -282,7 +291,7 @@ export function ReporterPhone(p: Props) {
                 <Glyph name="pin" />
                 <div>
                   <b>
-                    해온동 {Math.round(p.point[0])}, {Math.round(p.point[1])}
+                    {placeName(p.point)}
                   </b>
                   <small>
                     {p.picked ? "지도에서 고친 위치" : "현재 위치 자동 확인"}
@@ -504,8 +513,7 @@ export function ReporterPhone(p: Props) {
                 />
                 <div className="reporter-location-dock">
                   <b>
-                    해온동 {Math.round(draftPoint[0])},{" "}
-                    {Math.round(draftPoint[1])}
+                    {placeName(draftPoint)}
                   </b>
                   <button
                     className="reporter-send"

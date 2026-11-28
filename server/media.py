@@ -88,7 +88,7 @@ def tool(name):
             located = shutil.which(name)
             path = Path(located) if located else None
     if path is None or not path.is_file():
-        raise AdapterError(503, 'B video tools are unavailable; run setup_tools.py')
+        raise AdapterError(503, 'Video tools are unavailable; run 시작.cmd to set them up')
     return str(path)
 
 

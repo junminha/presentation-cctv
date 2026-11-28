@@ -28,7 +28,7 @@ Windows의 실제 배포용 Next 서버(4310)와 FastAPI 서버(4311)에서 검�
 | 신규 도시 코드 lint | ESLint 오류·경고 0 |
 | 독립 최종 코드 검토 | 별도 검토자의 지적을 수정하고 회귀 검증 추가 |
 
-기본 검증은 `pytest.ini`에 지정했다. 복사본에 보관된 원본의 실제 카메라·YOLO·OpenAI 전용 테스트는 이 독립 시연의 기본 대상에 포함하지 않는다. 제외 1건은 Windows 심볼릭 링크 생성 권한에 관한 검사이며, Starlette TestClient의 httpx 사용에 관한 비차단 deprecation 경고 1건이 있다.
+기본 검증은 `pytest.ini`에 지정했다. 원본의 실제 카메라·YOLO·OpenAI 전용 모듈과 그 테스트는 2026-11-28 정리에서 삭제했다. `server/tests`에 남은 `test_server.py` 등 일부 원본 테스트는 공용 fixture를 제공하며 기본 대상이 아니다. 제외 1건은 Windows 심볼릭 링크 생성 권한에 관한 검사이며, Starlette TestClient의 httpx 사용에 관한 비차단 deprecation 경고 1건이 있다.
 
 ## 최초 버전 성능 측정
 
@@ -80,3 +80,11 @@ New-Item -ItemType Directory -Force output
 - 테스트용 신고·미디어를 제거하고 작업 전 사용자의 신고 1건, 원래 사건 상태·위치·seed·설정·미디어 3개를 복원해 동일성을 확인했다. 원본 ahfzk 파일 해시 차이는 0개다.
 
 추가 브라우저 검사: `tests/city_revision_browser_check.py`, `tests/reporter_consent_check.py`. 실제 실행 데이터를 수정하므로 기존 자료를 먼저 보존하고 개발 검증용 환경에서 실행한다.
+
+## 2026-11-28 정리
+
+- 실행 경로에 없던 원본 하드웨어·AI 코드(`worker.py`, `vision.py`, `doctor.py`, `configure.py`, `setup_models.py`, `setup_tools.py`, `verify_connection.py`, `requirements-ai.txt`, `requirements-dev.lock`)와 그 테스트를 삭제했다. `config.py`의 가려진 원본 `load_settings`(원본 Tailscale 주소 포함)도 삭제했다.
+- `/ws/v1/demo`는 `/ws/v1/admin`과 같이 4310 이외 Origin을 거부한다. 다른 웹페이지가 숨은 사건 위치를 읽지 못한다.
+- 초기화는 정확히 이전 generation 폴더 하나만 삭제한다. 잘못된 촬영 정보는 500 대신 422로 거부한다.
+- WebGL을 만들 수 없을 때 한국어 오류 화면(`web/app/error.tsx`)을 표시한다. 휴대폰 위치는 가장 가까운 구역 이름과 좌표로 표시하고, 시작 안내문은 도시 위에서도 읽히도록 바탕을 둔다.
+- 기본 Python 검증: **66 통과, 1 제외**. TypeScript·ESLint 통과.

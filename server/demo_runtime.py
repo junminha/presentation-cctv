@@ -242,16 +242,21 @@ def install_demo(app, settings):
                 settings.analysis_dir,
             )
         # Old renderer results cannot be registered after generation changes.
-        old_folder = (settings.database_path.parent / "sessions" / old).resolve()
-        if old_folder.is_relative_to(
-            (settings.database_path.parent / "sessions").resolve()
-        ):
+        sessions = (settings.database_path.parent / "sessions").resolve()
+        old_folder = (sessions / old).resolve()
+        # Only the exact previous generation folder; never sessions/ itself or the new one.
+        if old and old != current["generation"] and old_folder.parent == sessions:
             shutil.rmtree(old_folder, ignore_errors=True)
         return current
 
     @app.post("/api/v1/demo/captures")
     async def capture(file: UploadFile = File(...), view: str = Form(...)):
-        data = json.loads(view)
+        try:
+            data = json.loads(view)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or not isinstance(data.get("captured_at"), str):
+            raise HTTPException(422, "촬영 정보가 올바르지 않습니다.")
         valid(data.get("generation"))
         body = await file.read(100 * 1024**2 + 1)
         if len(body) > 100 * 1024**2:
@@ -264,14 +269,17 @@ def install_demo(app, settings):
         kind, content_type, extension = detected
         with world().lock:
             valid(data.get("generation"))
-            state = world().snapshot_at(
-                data["captured_at"], data.get("revision") if kind == "image" else None
-            )
-            visible = (
-                [e["id"] for e in visible_incidents({**data, "kind": kind}, state)]
-                if kind in ("image", "video")
-                else []
-            )
+            try:
+                state = world().snapshot_at(
+                    data["captured_at"], data.get("revision") if kind == "image" else None
+                )
+                visible = (
+                    [e["id"] for e in visible_incidents({**data, "kind": kind}, state)]
+                    if kind in ("image", "video")
+                    else []
+                )
+            except (ValueError, KeyError, TypeError) as exc:
+                raise HTTPException(422, f"촬영 정보가 올바르지 않습니다: {exc}") from None
             capture_id = uuid4().hex
             folder = (
                 settings.database_path.parent
@@ -369,6 +377,11 @@ def install_demo(app, settings):
 
     @app.websocket("/ws/v1/demo")
     async def updates(socket: WebSocket):
+        # Same origin rule as /ws/v1/admin: other web pages must not read hidden incident positions.
+        origin = socket.headers.get("origin")
+        if origin is not None and origin.rstrip("/") not in settings.admin_origins:
+            await socket.close(code=1008)
+            return
         await socket.accept()
         try:
             while True:

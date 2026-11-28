@@ -104,7 +104,12 @@
   position: absolute;
   top: 132px;
   left: 38px;
-  width: 290px;
+  width: 330px;
+  padding: 18px 22px;
+  background: #fafcfdeb;
+  border: 1px solid #d5e0e6;
+  border-radius: 6px;
+  word-break: keep-all;
   pointer-events: none;
 }
 .eyebrow {
