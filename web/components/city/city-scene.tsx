@@ -97,6 +97,29 @@ function framing(origin: GroundPoint, story: StoryShot, yaw: number): Shot {
   );
 }
 
+const WALK_SPEED = 15.625; // m/s
+function inBuilding(x: number, z: number, pad = 0) {
+  return city.buildings.some((b) => {
+    const c = Math.cos(b.rotation),
+      s = Math.sin(b.rotation),
+      dx = x - b.x,
+      dz = z - b.z;
+    return (
+      Math.abs(c * dx - s * dz) < b.w / 2 + pad &&
+      Math.abs(s * dx + c * dz) < b.d / 2 + pad
+    );
+  });
+}
+// Line of sight on the ground plane, sampled every metre (buildings are at least 7m wide).
+function inSight(ax: number, az: number, bx: number, bz: number) {
+  const steps = Math.ceil(Math.hypot(bx - ax, bz - az));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (inBuilding(ax + (bx - ax) * t, az + (bz - az) * t)) return false;
+  }
+  return true;
+}
+
 declare global {
   interface Window {
     __demoCapture?: () => string;
@@ -276,22 +299,11 @@ function Controller({
       const length = Math.hypot(f, s) || 1;
       f /= length;
       s /= length;
-      const speed = Math.min(delta, 0.1) * 6.25;
+      const speed = Math.min(delta, 0.1) * WALK_SPEED;
       const nx = p.x + (Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) * speed,
         nz = p.z + (Math.cos(p.yaw) * f - Math.sin(p.yaw) * s) * speed;
       const free = (x: number, z: number) =>
-        Math.abs(x) < 233 &&
-        Math.abs(z) < 189 &&
-        !city.buildings.some((b) => {
-          const c = Math.cos(b.rotation),
-            s = Math.sin(b.rotation),
-            dx = x - b.x,
-            dz = z - b.z;
-          return (
-            Math.abs(c * dx - s * dz) < b.w / 2 + 0.55 &&
-            Math.abs(s * dx + c * dz) < b.d / 2 + 0.55
-          );
-        });
+        Math.abs(x) < 233 && Math.abs(z) < 189 && !inBuilding(x, z, 0.55);
       if (free(nx, p.z)) p.x = nx;
       if (free(p.x, nz)) p.z = nz;
     }
@@ -428,7 +440,8 @@ function IncidentLabels({
       .filter(
         (e) =>
           e.status === "active" &&
-          Math.hypot(e.position.x - x, e.position.z - z) < LABEL_RANGE,
+          Math.hypot(e.position.x - x, e.position.z - z) < LABEL_RANGE &&
+          inSight(x, z, e.position.x, e.position.z),
       )
       .map((e) => e.id)
       .join(",");

@@ -1,4 +1,4 @@
-"""Verify original reporter styling, marker removal and real 6.25m/s movement."""
+"""Verify original reporter styling, marker removal and real 15.6m/s movement."""
 
 import json, time, math
 from pathlib import Path
@@ -66,7 +66,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(650)
     moved = api.get("/api/v1/demo/world").json()["player"]
     speed = (moved["x"] + 210) / elapsed
-    assert 5.2 < speed < 7.2, (speed, moved)
+    assert 13 < speed < 18, (speed, moved)
     page.keyboard.press("Escape")
     page.get_by_role("button", name="전체 도시 보기", exact=True).click()
     page.wait_for_timeout(700)

@@ -6,7 +6,7 @@
 |---|---|---|
 | 도시 탐험 | 480×400m, 5개 구역, 굽은 길·사선·골목 21개와 서로 다른 건물 98개, 20개 사건 | `shared/city.json`, `web/components/city/` |
 | 무작위 사건 | 40개 후보 위치에서 각 구획에 하나, 원본 10유형을 각각 2개씩 선택 | `server/world.py`, `shared/scenarios.json` |
-| 조작 | 6.25m/s(기존의 2.5배), WASD·마우스·V·M, 회전 건물 충돌, 상공 탐색, 위치 저장 | `city-scene.tsx`, `game.tsx` |
+| 조작 | 15.6m/s(6.25m/s의 2.5배), WASD·마우스·V·M, 회전 건물 충돌, 상공 탐색, 위치 저장 | `city-scene.tsx`, `game.tsx` |
 | 휴대폰 | 항상 표시, 위치 수정·설명·상세 위치·시각·사진·영상·녹음·신고 상태 | `game.tsx` |
 | 사진 | 사용자 UI를 제외한 실제 1인칭 장면, 위치·방향·FOV·시각 저장 | `city-scene.tsx`, `/demo/captures` |
 | 음성 | 브라우저 음성 입력과 마이크 녹음, 권한 거절 시 직접 입력 | `game.tsx` |
