@@ -18,7 +18,7 @@ const coordinates = (latitude: number | null, longitude: number | null) =>
   latitude === null || longitude === null ? "좌표 미등록" : `위도 ${latitude.toFixed(5)} · 경도 ${longitude.toFixed(5)}`;
 
 // Current nearby metadata is fetched separately from the stored analysis snapshot.
-export function ReportGuidance({ report, analysis, compact = false, events, onLogged, view = "all", readOnly = false }: {
+export function ReportGuidance({ report, analysis, compact = false, events, onLogged, view = "all", readOnly = false, onShowCctv }: {
   report: ReportSummary;
   analysis: Analysis | null;
   compact?: boolean;
@@ -27,6 +27,8 @@ export function ReportGuidance({ report, analysis, compact = false, events, onLo
   onLogged?: () => void;
   view?: "all" | "response" | "cctv";
   readOnly?: boolean;
+  // Opens the detail's CCTV tab from the "다음 할 일" line.
+  onShowCctv?: () => void;
 }) {
   const { report_id: reportId, radius_m: radius, incident_type: incident, job: { state } } = report;
   const [attempt, setAttempt] = useState(0);
@@ -77,6 +79,16 @@ export function ReportGuidance({ report, analysis, compact = false, events, onLo
       {readOnly && analysisBaseRadius !== undefined && analysisBaseRadius !== radius && <p role="alert" className="border-b border-rule px-5 py-2 text-xs text-amber">분석 당시 기본 반경 {analysisBaseRadius}m · 현재 반경과 다릅니다. 현재 조건으로 다시 분석하세요.</p>}
       {view === "response" && (
         <section role="region" aria-label="상황 카드" className="situation-card">
+          <div className="next-action">
+            <span className="next-action-label">다음 할 일</span>
+            <strong className="next-action-text">{plan ? nextStep >= 0 ? `${nextStep + 1}단계 · ${headline(plan.steps[nextStep].action)[0]}` : "모든 대응 단계를 기록했습니다." : analysis?.summary?.recommended_next_step || "긴급 상황은 112·119 절차 우선"}</strong>
+            {(onShowCctv && best?.video || plan && nextStep >= 0 && events && !readOnly) && <div className="guidance-log">
+              {onShowCctv && best?.video && <button type="button" onClick={onShowCctv}>원본 영상 보기</button>}
+              {plan && nextStep >= 0 && events && !readOnly && <button type="button" disabled={busy !== null} onClick={() => log(`step-${nextStep}`, { kind: "step", step: nextStep })}>
+                {busy === `step-${nextStep}` ? "기록 중" : `${nextStep + 1}단계 실행 기록`}
+              </button>}
+            </div>}
+          </div>
           {pending ? (
             <>
               <strong className="text-beacon">{state === "running" ? "분석 중" : "분석 대기"}</strong>
@@ -86,9 +98,8 @@ export function ReportGuidance({ report, analysis, compact = false, events, onLo
             {analysis ? `${analysis.outcome === "REVIEW_REQUIRED" ? "영상에서 " : ""}${OUTCOME[analysis.outcome]?.label ?? analysis.outcome}` : "이번 분석 결과가 없습니다."}
           </strong>}
           <p className="situation-camera"><span className="text-ink-soft">가장 적합한 CCTV</span>{best?.video ? (
-            <span><strong className="font-mono text-tide">{best.video.camera_id} · {distance(best.video.distance_m)}</strong><span className="guidance-note guidance-block">{best.video.reason}</span></span>
+            <span><strong className="text-tide">{best.video.name ? `${best.video.name} · ` : ""}<span className="font-mono">{best.video.camera_id}</span> · {distance(best.video.distance_m)}</strong><span className="guidance-note guidance-block">{best.video.reason}</span></span>
           ) : <span className="text-ink-soft">{pending ? "분석 완료 후 선정 결과를 표시합니다." : "영상 분석에서 선정된 CCTV가 없습니다."}</span>}</p>
-          <p className="next-action"><strong>다음 할 일</strong> {plan ? nextStep >= 0 ? `${nextStep + 1}단계 · ${plan.steps[nextStep].action}` : "모든 대응 단계를 기록했습니다." : analysis?.summary?.recommended_next_step || "긴급 상황은 112·119 절차 우선"}</p>
           {!plan && (report.priority === "urgent" || report.incident_type === "FALL_SUSPECTED") && <p className="urgent-instruction">신고자에게 119 신고 여부를 확인하고, 하지 않았다면 바로 119에 신고하도록 안내하세요.</p>}
           {best?.note && <details className="guidance-disclosure"><summary>선정 근거·위치 정보</summary>
             {best.video && <><p>{[best.video.name, best.video.zone].filter(Boolean).join(" · ")}</p><p>{coordinates(best.video.latitude, best.video.longitude)}</p></>}

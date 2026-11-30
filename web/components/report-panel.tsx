@@ -13,17 +13,19 @@ import {
 } from "@/lib/api";
 import { demoUi, bindDemoAnalysis } from "@/lib/demo-ui-bindings";
 import {
+  ago,
   INCIDENT,
   kst,
   kstReadable,
   kstTime,
   relevanceLabel,
   OUTCOME,
-  shortId,
+  reportNo,
   sourceLabel,
   sourceLabelAI,
   STAGES,
 } from "@/lib/labels";
+import { useNow } from "@/lib/urgent";
 import { ReportGuidance } from "./report-guidance";
 import { ConsoleTabs } from "./console-tabs";
 import { DispatchPanel } from "./dispatch-panel";
@@ -227,6 +229,15 @@ export function ReportPanel({
     live.job.state === "completed" || live.job.state === "failed"
       ? OUTCOME[live.job.stage]
       : null;
+  const now = useNow();
+  // One line answering "where is this report now": alert, operator, analysis, case.
+  const stage = STAGES.findIndex((row) => row.key === live.job.stage);
+  const statusRows: [string, string, boolean][] = [
+    ["긴급 알림", priority !== "urgent" ? "해당 없음" : live.alert_acknowledged || detail.review?.closed_at ? "확인" : "미확인", priority === "urgent" && !live.alert_acknowledged && !detail.review?.closed_at],
+    ["담당자", detail.review?.confirmed_at ? "확인 완료" : "미확인", false],
+    ["분석", live.job.state === "queued" ? "대기" : live.job.state === "running" ? `진행 중${stage >= 0 ? ` ${stage + 1}/${STAGES.length}` : ""}` : live.job.state === "failed" ? "실패" : "완료", live.job.state === "failed"],
+    ["사건", detail.review?.closed_at ? "종결" : "미종결", false],
+  ];
   const [params, setParams] = useState<AnalyzeParams>({
     ...DEFAULTS,
     ...detail.job.params,
@@ -328,8 +339,8 @@ export function ReportPanel({
     <div className="report-panel">
       <div className="report-head">
         <div className="report-meta">
-          <span className="font-mono">#{shortId(detail.report_id)}</span>
-          <span>{kstReadable(detail.created_at)} 접수</span>
+          <span className="font-mono">{reportNo(detail.report_id)}</span>
+          <span>{kstReadable(detail.created_at)} 접수 ({ago(detail.created_at, now)})</span>
           <span>{sourceLabel(detail.source)}</span>
           <span>
             {detail.location_kind === "demo" ? "시연 지점" : "실제 위치"} · 반경{" "}
@@ -355,6 +366,13 @@ export function ReportPanel({
             </span>
           )}
         </div>
+        <p className="report-quote">“{detail.description || "위치만 보낸 신고"}”</p>
+        {detail.details && <p className="text-xs text-ink-soft">상세 위치: {detail.details}</p>}
+        <dl className="report-status" aria-label="처리 상태">
+          {statusRows.map(([label, value, alert]) => (
+            <div key={label}><dt>{label}</dt><dd className={alert ? "text-signal" : undefined}>{value}</dd></div>
+          ))}
+        </dl>
       </div>
       <ConsoleTabs
         label="신고 상세 탭"
@@ -393,18 +411,11 @@ export function ReportPanel({
             직접 확인하세요.
           </p>
         )}
-        <div hidden={tab !== "response"}>
-          {running && (
-            <div className="panel-stages">
-              <StageTrack live={live} />
-            </div>
-          )}
-        </div>
         <div hidden={tab !== "cctv"}>
           {analysis && analysis.cameras.length > 0 && (
             <Section
               title="후보 카메라"
-              aside={`${analysis.mode === "selective" ? "선택 분석" : analysis.mode === "all" ? "전체 분석" : "비교 실험"} · ${analysis.params.source === "live" ? "실시간" : "녹화"} ${analysis.params.duration}초`}
+              aside={`${analysis.mode === "selective" ? "관련 카메라만 자세히" : analysis.mode === "all" ? "모든 카메라 자세히" : "두 방식 비교"} · ${analysis.params.source === "live" ? "지금 화면" : "신고 시각 녹화"} ${analysis.params.duration}초`}
             >
               <Ranking
                 cameras={analysis.cameras}
@@ -445,6 +456,7 @@ export function ReportPanel({
             events={detail.events}
             onLogged={onChanged}
             view={tab === "cctv" ? "cctv" : "response"}
+            onShowCctv={() => setTab("cctv")}
           />
         </div>
         <div hidden={tab !== "response"}>
@@ -627,6 +639,11 @@ export function ReportPanel({
           />
         </div>
         <div hidden={tab !== "tools"}>
+          {running && (
+            <div className="panel-stages">
+              <StageTrack live={live} />
+            </div>
+          )}
           <Section title="검색 반경">
             {" "}
             <div className="mt-3 border border-rule px-3 py-2">

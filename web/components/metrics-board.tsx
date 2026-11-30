@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Benchmark } from "@/lib/api";
-import { INCIDENT, kst, OUTCOME, shortId } from "@/lib/labels";
+import { INCIDENT, kst, OUTCOME, reportNo } from "@/lib/labels";
 
 type Metrics = {
   reports: Record<string, number>;
@@ -84,7 +84,7 @@ function PairedBars({ rows }: { rows: Metrics["benchmarks"] }) {
         {rows.map((row) => (
           <li key={row.report_id + row.finished_at} className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2"
             onMouseEnter={() => setHover(row.report_id)} onMouseLeave={() => setHover(null)}>
-            <span className="font-mono text-xs text-ink-soft">#{shortId(row.report_id)}</span>
+            <span className="font-mono text-xs text-ink-soft">{reportNo(row.report_id)}</span>
             <div className="relative space-y-0.5">
               {(["selective", "all"] as const).map((key) => (
                 <div key={key} className="flex items-center gap-2">
@@ -186,7 +186,7 @@ export function MetricsBoard() {
             <tbody className="font-mono tabular">
               {metrics.benchmarks.map((row) => (
                 <tr key={row.report_id + row.finished_at} className="border-t border-rule">
-                  <td className="py-1">#{shortId(row.report_id)}</td>
+                  <td className="py-1">{reportNo(row.report_id)}</td>
                   <td>{kst(row.finished_at)}</td>
                   <td>{row.selective.frames} / {row.selective.seconds}s</td>
                   <td>{row.all.frames} / {row.all.seconds}s</td>
