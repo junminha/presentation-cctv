@@ -1,0 +1,32 @@
+"use client";
+
+import dynamic from "next/dynamic";
+
+export type MapPoint = { x: number; z: number; id?: string; label?: string };
+
+export type CityMapProps = {
+  player?: MapPoint;
+  points?: MapPoint[];
+  cameras?: MapPoint[];
+  rankedCameras?: (MapPoint & {
+    rank?: number;
+    chosen: boolean;
+    details?: string[];
+  })[];
+  selectedPoint?: MapPoint | null;
+  fitReport?: boolean;
+  onPick?: (x: number, z: number) => void;
+  onSelect?: (id: string) => void;
+  radius?: number;
+  dark?: boolean;
+  followPlayer?: boolean;
+  centerPin?: boolean;
+};
+
+export const CityMap = dynamic<CityMapProps>(
+  () => import("./leaflet-city-map"),
+  {
+    ssr: false,
+    loading: () => <div className="city-map-wrap" aria-busy="true" />,
+  },
+);
