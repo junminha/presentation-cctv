@@ -54,6 +54,17 @@ const KST_DATE = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", mont
 export const kstReadable = (value: string | null | undefined) => (value ? KST_DATE.format(new Date(value)) : "—");
 export const kstTime = (value: string | null | undefined) => (value ? KST_TIME.format(new Date(value)) : "—");
 export const shortId = (id: string) => id.slice(0, 6).toUpperCase();
+// Shown as "ID A6214C": a bare "#A6214C" reads like a colour code.
+export const reportNo = (id: string) => `ID ${shortId(id)}`;
+// How long ago, for operators scanning what has waited longest. `now` comes from useNow so it ticks.
+export function ago(value: string | null | undefined, now: number) {
+  if (!value) return "—";
+  const seconds = Math.max(0, Math.round((now - Date.parse(value)) / 1000));
+  if (seconds < 60) return `${seconds}초 전`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}분 전`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}시간 전`;
+  return `${Math.floor(seconds / 86400)}일 전`;
+}
 export const sourceLabel = (source: string) => (source === "demo" ? "모의 신고" : "시민 신고");
 export const sourceLabelAI = (source: string | undefined) =>
   !source ? "—" : source === "simulation_rules" ? "도시 시연 규칙" : source.startsWith("openai:") ? `OpenAI ${source.slice(7)}` : source === "local_keywords" ? "키워드 규칙" : source === "local_rules" ? "로컬 규칙" : source;

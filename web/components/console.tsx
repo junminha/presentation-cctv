@@ -127,6 +127,7 @@ export function Console() {
             reports={byUrgency(reports)}
             selectedId={selectedId}
             connection={connection}
+            updatedAt={snapshot?.time}
             onSelect={select}
           />
         </aside>

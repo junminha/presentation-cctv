@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, bPath, type Analysis, type ReportDetail, type ReportSummary, type VisionResult } from "@/lib/api";
-import { INCIDENT, OUTCOME, jobLabel, kstTime, shortId, sourceLabelAI } from "@/lib/labels";
+import { INCIDENT, OUTCOME, jobLabel, kstTime, reportNo, sourceLabelAI } from "@/lib/labels";
 import { useLive } from "@/lib/live";
 import { byUrgency } from "@/lib/urgent";
 import { ReportGuidance } from "./report-guidance";
@@ -219,7 +219,7 @@ function ReportItem({ report, selected, onSelect }: { report: ReportSummary; sel
         {running && <span className="live-mark" />}
         {report.priority === "urgent" && !report.review?.closed_at && <span className={`urgent-tag ${report.alert_acknowledged ? "seen" : ""}`}>긴급</span>}
         <span className="mono">{kstTime(report.created_at)}</span>
-        <span className="mono">#{shortId(report.report_id)}</span>
+        <span className="mono">{reportNo(report.report_id)}</span>
       </span>
       <strong className="report-incident">{INCIDENT[report.incident_type ?? ""] ?? (report.priority === "urgent" ? "쓰러짐 의심" : "분류 전")}</strong>
       <span title={report.description} className={`truncate ${report.description ? "" : "soft"}`}>{report.description || "위치만 보낸 신고"}</span>
@@ -251,7 +251,7 @@ function Situation({ report, detail, analysis, elapsed }: { report: ReportSummar
       </strong>
     </div>
     <div className="situation-description"><h2 className="display" title={report.description}>{report.description || "위치만 보낸 신고"}</h2>
-      <span className="soft"><span className="mono">#{shortId(report.report_id)}</span> · {kstTime(report.created_at)} · {report.source === "demo" ? "모의 신고" : "시민 신고"} · {report.location_kind === "demo" ? "시연 지점" : "실제 위치"} · 반경 {Math.round(report.radius_m)}m{elapsed !== null && ` · 마지막 로그 후 ${elapsed.toFixed(0)}초`}</span>
+      <span className="soft"><span className="mono">{reportNo(report.report_id)}</span> · {kstTime(report.created_at)} · {report.source === "demo" ? "모의 신고" : "시민 신고"} · {report.location_kind === "demo" ? "시연 지점" : "실제 위치"} · 반경 {Math.round(report.radius_m)}m{elapsed !== null && ` · 마지막 로그 후 ${elapsed.toFixed(0)}초`}</span>
     </div>
     <p className="situation-camera"><span className="soft">가장 적합한 CCTV</span> <strong>{best ? `${best.camera_id} · ${best.distance_m === null ? "거리 미등록" : `${Math.round(best.distance_m)}m`}` : pending ? "분석 완료 후 선정 결과 표시" : "영상 분석에서 선정된 CCTV가 없습니다."}</strong></p>
     <p className="next-action"><strong>다음 할 일</strong> {plan ? next >= 0 ? `${next + 1}단계 · ${plan.steps[next].action}` : "모든 대응 단계를 기록했습니다." : "긴급 상황은 112·119 절차 우선"}</p>
