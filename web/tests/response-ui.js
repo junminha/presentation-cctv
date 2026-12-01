@@ -97,6 +97,11 @@ async page => {
   const tab = (name) => tabs().getByRole('tab', { name, exact: true });
   const situation = () => panel().getByRole('region', { name: '상황 카드' });
   const nextTask = () => situation().getByText('다음 할 일', { exact: true }).locator('..');
+  const openTools = async () => {
+    await tab('판단').click();
+    const more = panel().locator('details.panel-more');
+    if (!(await more.getAttribute('open') !== null)) await more.locator('summary').first().click();
+  };
   async function selectedTab(name) {
     await tabs().getByRole('tab', { name, exact: true, selected: true }).waitFor({ timeout: 5000 });
     await panel().getByRole('tabpanel').waitFor({ state: 'visible' });
@@ -117,32 +122,35 @@ async page => {
     check(`${w} urgent report is first in the queue`, first.includes('정문 앞에') && first.includes('긴급'));
     await page.getByRole('button', { name: /주차장 입구/ }).click();
     await page.waitForTimeout(1500);
-    await selectedTab('대응');
+    await selectedTab('판단');
+    await tab('처리').click();
+    await selectedTab('처리');
     check(`${w} next task ignores steps from an older analysis`, (await nextTask().innerText()).includes('사하구청 주정차 단속 부서'));
     check(`${w} logged step shows time and actor`, await panel().locator('.guidance-logged').count() === 1
       && (await panel().locator('.guidance-logged').innerText()).includes('admin'));
-    await tab('대응').focus();
-    for (const [key, expected] of [['ArrowRight', 'CCTV'], ['ArrowRight', '신고 내용'], ['ArrowRight', '기관 연결'], ['ArrowRight', '분석·보관'],
-      ['ArrowRight', '대응'], ['ArrowLeft', '분석·보관'], ['Home', '대응'], ['End', '분석·보관']]) {
+    await tab('접수').click();
+    await tab('접수').focus();
+    for (const [key, expected] of [['ArrowRight', '판단'], ['ArrowRight', '기관 연결'], ['ArrowRight', '처리'], ['ArrowRight', '마무리'],
+      ['ArrowRight', '접수'], ['ArrowLeft', '마무리'], ['Home', '접수'], ['End', '마무리']]) {
       await page.keyboard.press(key);
       await selectedTab(expected);
       check(`${w} ${key} moves keyboard focus to ${expected}`, await tab(expected).evaluate(node => node === document.activeElement));
     }
-    await tab('신고 내용').click();
+    await tab('접수').click();
     check(`${w} report content tab preserves the report text`, (await panel().getByRole('tabpanel').innerText()).includes('주차장 입구'));
-    await tab('분석·보관').click();
-    check(`${w} tools tab preserves analysis and evidence controls`, await panel().getByRole('heading', { name: '분석 실행', exact: true }).count() === 1
+    await openTools();
+    const toolsShown = await panel().getByRole('heading', { name: '분석 실행', exact: true }).count() === 1;
+    await tab('마무리').click();
+    check(`${w} tools preserve analysis and evidence controls`, toolsShown
       && await panel().getByRole('link', { name: /증거.*ZIP/ }).count() === 1);
     await page.getByRole('button', { name: /정문 앞에/ }).click();
-    await tab('대응').waitFor();
-    await selectedTab('대응');
-    await tab('분석·보관').click();
+    await tab('판단').waitFor();
+    await selectedTab('판단');
+    await openTools();
     const start = panel().getByRole('button', { name: '분석 시작', exact: true });
     check(`${w} analysis can start for queued intake without requested params`, await start.count() === 1 && await start.isEnabled());
-    await tab('CCTV').click();
     await page.getByRole('button', { name: /주차장 입구/ }).click();
-    await selectedTab('대응');
-    await tab('CCTV').click();
+    await selectedTab('판단');
     const pins = await page.locator('.rec-pin').allTextContents();
     check(`${w} numbered pins on the map`, pins.join(',') === '1,2,3', pins.join(','));
     check(`${w} first pin highlighted`, await page.locator('.rec-pin.top').count() === 1);
@@ -159,14 +167,15 @@ async page => {
 
   const filters = page.getByRole('tablist', { name: '신고 목록 필터' });
   const queue = page.getByRole('complementary', { name: '접수된 신고', exact: true });
-  for (const [filter, expected] of [['긴급', ['정문 앞에']], ['완료', ['처리가 끝난', '담당자 확인을 마친']], ['처리 중', ['정문 앞에', '주차장 입구']]]) {
+  for (const [filter, expected] of [['긴급', ['정문 앞에']], ['종결', ['처리가 끝난']], ['연결', ['담당자 확인을 마친']],
+    ['판단', ['주차장 입구']], ['분석', ['정문 앞에']], ['전체', ['정문 앞에', '주차장 입구', '처리가 끝난', '담당자 확인을 마친']]]) {
     await filters.getByRole('tab', { name: new RegExp(`^${filter}`) }).click();
     const descriptions = await queue.locator('ul li button').allTextContents();
     check(`queue ${filter} filter shows only matching reports`, descriptions.length === expected.length
       && expected.every(text => descriptions.some(description => description.includes(text))), descriptions.join(' | '));
   }
   await page.getByRole('button', { name: /주차장 입구/ }).click();
-  await tab('대응').click();
+  await tab('처리').click();
   check('next task remains the first unrecorded step before logging', (await nextTask().innerText()).includes('사하구청 주정차 단속 부서'));
   await page.getByRole('button', { name: '실행 기록' }).first().click();
   await page.waitForTimeout(800);
@@ -206,7 +215,7 @@ async page => {
   summary[done].job.params.duration = 17;
   await page.goto(base + '/');
   await page.getByRole('button', { name: /주차장 입구/ }).click();
-  await tab('분석·보관').click();
+  await openTools();
   await panel().locator('details.advanced-settings > summary').click();
   const expandSteps = panel().getByLabel('자동 확대 횟수', { exact: true });
   check('analysis tools expose configurable automatic expansion count', await expandSteps.count() === 1);
@@ -236,7 +245,8 @@ async page => {
       await page.screenshot({ path: `output/playwright/expand-${width}-tools.png` });
     }
     await page.getByRole('button', { name: /정문 앞에/ }).click();
-    await tab('분석·보관').click();
+    await openTools();
+    await panel().locator('details.advanced-settings > summary').click();
     check('intake without params receives expansion default 2', await expandSteps.inputValue() === '2');
   }
 

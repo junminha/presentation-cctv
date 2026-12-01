@@ -21,6 +21,8 @@ export type MapProps = {
   onSelect: (reportId: string) => void;
   onPublicCount?: (count: { shown: number; total: number } | null) => void;
   recommended?: PublicRecommendation[];
+  // Pixels covered by panels floating over the map; the selected report is fitted into the rest.
+  inset?: { left: number; right: number };
 };
 export default function ChartMap(props: MapProps) {
   const point = (latitude: number, longitude: number) => {
@@ -82,6 +84,7 @@ export default function ChartMap(props: MapProps) {
         }))}
         selectedPoint={chosen}
         fitReport={Boolean(props.selected && !props.draft)}
+        inset={props.inset}
         radius={props.selected?.radius_m || 0}
         rankedCameras={rankedCameras}
         onPick={props.picking ? (x, z) => props.onPick(toGeo(x, z)) : undefined}

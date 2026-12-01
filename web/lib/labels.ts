@@ -67,4 +67,15 @@ export function ago(value: string | null | undefined, now: number) {
 }
 export const sourceLabel = (source: string) => (source === "demo" ? "모의 신고" : "시민 신고");
 export const sourceLabelAI = (source: string | undefined) =>
-  !source ? "—" : source === "simulation_rules" ? "도시 시연 규칙" : source.startsWith("openai:") ? `OpenAI ${source.slice(7)}` : source === "local_keywords" ? "키워드 규칙" : source === "local_rules" ? "로컬 규칙" : source;
+  !source ? "—" : source.startsWith("openai:") ? `OpenAI ${source.slice(7)}` : source === "local_keywords" ? "키워드 규칙" : source === "local_rules" ? "로컬 규칙" : source === "simulation_rules" ? "도시 시연 규칙" : source;
+
+// Where a report stands in the operator's flow: judge it, connect an agency, follow it up, close it.
+// Computed only from existing data (job, review, mock dispatch count); there is no separate state.
+export type Stage = "analyzing" | "judge" | "connect" | "handling" | "closed";
+export const STAGE_NAME: Record<Stage, string> = { analyzing: "분석 중", judge: "판단 필요", connect: "연결 필요", handling: "처리 중", closed: "종결" };
+export function reportStage(report: { job: { state: string }; review: { confirmed_at: string | null; closed_at: string | null } | null }, dispatches: number): Stage {
+  if (report.review?.closed_at) return "closed";
+  if (report.job.state === "running" || report.job.state === "queued") return "analyzing";
+  if (!report.review?.confirmed_at) return "judge";
+  return dispatches > 0 ? "handling" : "connect";
+}

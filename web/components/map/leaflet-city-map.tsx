@@ -58,6 +58,7 @@ function MapBehavior({
   selectedPoint,
   radius = 0,
   fitReport,
+  inset,
   centerPin,
   onPick,
   followPlayer,
@@ -70,6 +71,8 @@ function MapBehavior({
   const playerZ = player?.z;
   const fitted = useRef(false);
   const lastFitId = useRef<string | undefined>(undefined);
+  const left = inset?.left ?? 0;
+  const right = inset?.right ?? 0;
 
   useEffect(() => {
     const container = map.getContainer();
@@ -93,7 +96,13 @@ function MapBehavior({
       [-z - margin, x - margin],
       [-z + margin, x + margin],
     ];
-    const options = { padding: [24, 24] as [number, number], maxZoom: 2.5 };
+    // Panels only float over the map on wide screens; below that they stack under it.
+    const wide = map.getSize().x > 900;
+    const options = {
+      paddingTopLeft: [24 + (wide ? left : 0), 24] as [number, number],
+      paddingBottomRight: [24 + (wide ? right : 0), 24] as [number, number],
+      maxZoom: 2.5,
+    };
     if (
       fitted.current &&
       lastFitId.current !== selectedId &&
@@ -105,7 +114,7 @@ function MapBehavior({
     }
     fitted.current = true;
     lastFitId.current = selectedId;
-  }, [fitReport, map, radius, selectedId, x, z]);
+  }, [fitReport, map, radius, selectedId, x, z, left, right]);
 
   useMapEvents({
     click(event) {

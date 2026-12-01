@@ -232,11 +232,12 @@ async page => {
     records[first].analysis.outcome = 'MANUAL_REVIEW_REQUIRED'; records[first].analysis.cameras = [];
     records[first].analysis.candidates = candidates; records[first].analysis.selected_camera_ids = []; records[first].analysis.best_camera.video = null;
     await visit(); await tab('분석 자료·모델').click();
-    const expected = candidates ? '반경 안 웹캠 없음' : '웹캠 후보를 확인하지 못했습니다.';
-    await sidebar().getByText(expected, { exact: true }).waitFor();
-    check(`early failure ${candidates ? 'known zero candidates' : 'unknown candidates'} uses accurate camera wording`, candidates
-      ? await sidebar().getByText('반경 안 웹캠 없음', { exact: true }).count() === 1
-      : await sidebar().getByText('반경 안 웹캠 없음', { exact: true }).count() === 0);
+    // Known zero candidates is not shown to operators (empty outcome label); unknown candidates says so.
+    const unknown = 'CCTV 후보를 확인하지 못했습니다.';
+    if (!candidates) await sidebar().getByText(unknown, { exact: true }).waitFor();
+    else await page.waitForTimeout(800);
+    check(`early failure ${candidates ? 'known zero candidates' : 'unknown candidates'} uses accurate camera wording`,
+      await sidebar().getByText(unknown, { exact: true }).count() === (candidates ? 0 : 1));
   }
   reset(); broken = true; await visit();
   await timeline().getByText('근거 이미지를 불러오지 못했습니다. 원본을 직접 확인하세요.', { exact: true }).first().waitFor({ timeout: 7000 });

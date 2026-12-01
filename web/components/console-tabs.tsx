@@ -4,7 +4,8 @@ import { useId } from "react";
 
 export function ConsoleTabs<T extends string>({ label, items, value, onChange, children }: {
   label: string;
-  items: readonly { id: T; label: React.ReactNode }[];
+  // `name` is the accessible name when the visible label carries extra status text.
+  items: readonly { id: T; label: React.ReactNode; name?: string; className?: string }[];
   value: T;
   onChange: (value: T) => void;
   children: React.ReactNode;
@@ -15,7 +16,7 @@ export function ConsoleTabs<T extends string>({ label, items, value, onChange, c
       <div role="tablist" aria-label={label} className="console-tabs">
         {items.map((item, index) => (
           <button key={item.id} type="button" role="tab" id={`${id}-${item.id}`} aria-controls={`${id}-panel`}
-            aria-selected={value === item.id} tabIndex={value === item.id ? 0 : -1}
+            aria-selected={value === item.id} tabIndex={value === item.id ? 0 : -1} aria-label={item.name} className={item.className}
             onClick={() => onChange(item.id)} onKeyDown={(event) => {
               const target = event.key === "ArrowRight" ? (index + 1) % items.length
                 : event.key === "ArrowLeft" ? (index - 1 + items.length) % items.length

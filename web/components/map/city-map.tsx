@@ -15,6 +15,8 @@ export type CityMapProps = {
   })[];
   selectedPoint?: MapPoint | null;
   fitReport?: boolean;
+  // Pixels covered by panels floating over the map; the selected report is fitted into the rest.
+  inset?: { left: number; right: number };
   onPick?: (x: number, z: number) => void;
   onSelect?: (id: string) => void;
   radius?: number;

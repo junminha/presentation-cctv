@@ -2,20 +2,33 @@
 
 import { useState } from "react";
 import { bPath, type ReportSummary } from "@/lib/api";
-import { ago, INCIDENT, jobLabel, kstTime, OUTCOME, reportNo, sourceLabel } from "@/lib/labels";
+import { ago, INCIDENT, kstTime, OUTCOME, reportStage, sourceLabel, STAGE_NAME, STAGES, type Stage } from "@/lib/labels";
 import { urgentOpen, useNow } from "@/lib/urgent";
 import { ConsoleTabs } from "./console-tabs";
 
 const CONNECTION = { connecting: "연결 중", live: "실시간", offline: "재연결 중" } as const;
 
-const complete = (report: ReportSummary) => !!(report.review?.confirmed_at || report.review?.closed_at);
-// "전체" is read top-down in this order, so what waits on the operator comes first.
-const SECTIONS: { title: string; match: (report: ReportSummary) => boolean }[] = [
-  { title: "미확인 긴급", match: urgentOpen },
-  { title: "확인 후 대응 중인 긴급", match: (report) => report.priority === "urgent" && !urgentOpen(report) && !complete(report) },
-  { title: "그 외 미종결", match: (report) => report.priority !== "urgent" && !complete(report) },
-  { title: "확인 완료·종결", match: complete },
+const stageOf = (report: ReportSummary) => reportStage(report, report.dispatches ?? 0);
+// One flat list, newest first; the tabs narrow it to one stage of the operator's flow.
+const FILTERS: { id: "all" | "urgent" | Stage; short: string; name: string; match: (report: ReportSummary) => boolean }[] = [
+  { id: "all", short: "전체", name: "전체", match: () => true },
+  { id: "urgent", short: "긴급", name: "긴급", match: (report) => report.priority === "urgent" && !report.review?.closed_at },
+  ...(["judge", "connect", "handling", "analyzing", "closed"] as const).map((stage) => ({
+    id: stage, short: STAGE_NAME[stage].slice(0, 2), name: STAGE_NAME[stage], match: (report: ReportSummary) => stageOf(report) === stage,
+  })),
 ];
+
+// The line under the place: what the stage badge alone does not say.
+function detailLine(report: ReportSummary, stage: Stage) {
+  if (stage === "analyzing") {
+    if (report.job.state === "queued") return report.job.stage === "awaiting_worker" ? "분석 대기 (분석 프로그램 확인 필요)" : "분석 대기";
+    return `${STAGES.find((row) => row.key === report.job.stage)?.label ?? "분석"} 중`;
+  }
+  if (stage === "judge") return (report.job.state === "completed" || report.job.state === "failed" ? OUTCOME[report.job.stage]?.label : "") || "분석 결과 확인";
+  if (stage === "connect") return `확인 완료 ${kstTime(report.review?.confirmed_at).slice(0, 5)}`;
+  if (stage === "handling") return `기관 연결 ${report.dispatches ?? 0}건 · 대응 기록 ${report.response_logs ?? 0}건`;
+  return `종결 ${kstTime(report.review?.closed_at).slice(0, 5)}`;
+}
 
 export function ReportQueue({ reports, selectedId, connection, updatedAt, onSelect }: {
   reports: ReportSummary[];
@@ -26,57 +39,34 @@ export function ReportQueue({ reports, selectedId, connection, updatedAt, onSele
   onSelect: (id: string) => void;
 }) {
   const now = useNow();
-  const [filter, setFilter] = useState<"all" | "urgent" | "processing" | "completed">("all");
-  const groups = {
-    all: reports,
-    urgent: reports.filter((report) => report.priority === "urgent" && !complete(report)),
-    processing: reports.filter((report) => !complete(report)),
-    completed: reports.filter(complete),
-  };
-  const filtered = groups[filter];
-  const sections = filter === "all"
-    // Each report goes to the first section it matches, so none is listed twice.
-    ? SECTIONS.map((section, index) => ({ title: section.title, items: filtered.filter((report) => SECTIONS.findIndex((row) => row.match(report)) === index) }))
-      .filter((section) => section.items.length)
-    : [{ title: "", items: filtered }];
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
+  const match = FILTERS.find((row) => row.id === filter)!.match;
+  const items = reports.filter(match).sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   // A render helper, not a component: a component declared here would remount (and drop focus) on every snapshot.
   function item(report: ReportSummary) {
     const active = report.report_id === selectedId;
-    const outcome = report.job.state === "completed" || report.job.state === "failed" ? OUTCOME[report.job.stage] : null;
-    const tone = outcome?.tone === "alert" ? "text-beacon" : outcome?.tone === "warn" ? "text-amber" : "text-ink-soft";
-    const closed = !!report.review?.closed_at;
+    const stage = stageOf(report);
+    const closed = stage === "closed";
+    const urgent = report.priority === "urgent" && !closed;
     return (
       <li key={report.report_id}>
         <button
           onClick={() => onSelect(report.report_id)}
           aria-current={active ? "true" : undefined}
-          className={`queue-report block w-full border-b border-rule px-4 py-3 text-left ${active ? "queue-selected bg-chart" : "hover:bg-chart"}`}
+          className={`queue-report stage-${stage}${active ? " queue-selected" : ""}`}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            {report.priority === "urgent" && !closed && (
-              <span className={`px-1.5 py-0.5 text-xs font-bold ${report.alert_acknowledged ? "border border-signal text-signal" : "bg-signal text-white"}`}>
-                긴급{report.alert_acknowledged ? " · 확인됨" : ""}
-              </span>
-            )}
-            {report.priority === "high" && !closed && <span className="border border-amber px-1.5 py-0.5 text-xs font-bold text-amber">높음</span>}
-            <strong className="text-sm">{report.incident_type ? INCIDENT[report.incident_type] ?? report.incident_type : "분류 전"}</strong>
-          </div>
-          <p className="mt-1 line-clamp-2 text-sm">{report.description || "위치만 보낸 신고"}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span>접수 {ago(report.created_at, now)}</span>
-            {jobLabel(report.job) && <span className={`font-medium ${tone}`}>
-              {report.job.state === "running" && <span className="beacon-pulse mr-1">●</span>}
-              {jobLabel(report.job)}
-            </span>}
-            {closed && <span className="ml-auto text-ink-soft">종결</span>}
-            {report.review?.confirmed_at && !closed && <span className="ml-auto text-tide">확인 완료</span>}
-          </div>
-          <div className="mt-1 flex items-center gap-2 font-mono text-xs text-ink-soft">
-            <span>{kstTime(report.created_at)}</span>
-            <span>{reportNo(report.report_id)}</span>
-            <span className="ml-auto">{sourceLabel(report.source)}</span>
-          </div>
+          <span className="queue-top">
+            {urgent && <span className={`queue-pri${urgentOpen(report) ? " raised" : ""}`}>긴급{urgentOpen(report) ? " · 미확인" : " · 확인됨"}</span>}
+            {report.priority === "high" && !closed && <span className="queue-pri high">높음</span>}
+            <strong>{report.incident_type ? INCIDENT[report.incident_type] ?? report.incident_type : "분류 전"}</strong>
+          </span>
+          <span className="queue-desc">{report.description || "위치만 보낸 신고"}</span>
+          <span className="queue-detail">{detailLine(report, stage)}</span>
+          <span className="queue-meta">
+            <span>{kstTime(report.created_at).slice(0, 5)} · {ago(report.created_at, now)}{report.source === "demo" && ` · ${sourceLabel(report.source)}`}</span>
+            <span className={`queue-stage stage-${stage}`}>{STAGE_NAME[stage]}</span>
+          </span>
         </button>
       </li>
     );
@@ -84,33 +74,21 @@ export function ReportQueue({ reports, selectedId, connection, updatedAt, onSele
 
   return (
     <div className="report-queue">
-      <div className="sticky top-0 z-10 border-b border-rule bg-surface px-4 pb-3 pt-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold">접수된 신고</h2>
-          <span className={`text-right font-mono text-xs ${connection === "live" ? "text-tide" : "text-amber"}`}>
-            ● {CONNECTION[connection]}
-            {connection === "offline" && updatedAt && <> · 마지막 갱신 {kstTime(updatedAt)} ({ago(updatedAt, now)})</>}
-          </span>
-        </div>
+      <div className="queue-head">
+        <h2>접수된 신고</h2>
+        <span className={`queue-connection ${connection === "live" ? "live" : "stale"}`}>
+          ● {CONNECTION[connection]}
+          {connection === "offline" && updatedAt && <> · 마지막 갱신 {kstTime(updatedAt)} ({ago(updatedAt, now)})</>}
+        </span>
       </div>
-      <ConsoleTabs label="신고 목록 필터" value={filter} onChange={setFilter} items={[
-        { id: "all", label: <>전체 <span className="font-mono">{groups.all.length}</span></> },
-        { id: "urgent", label: <>긴급 <span className="font-mono">{groups.urgent.length}</span></> },
-        { id: "processing", label: <>처리 중 <span className="font-mono">{groups.processing.length}</span></> },
-        { id: "completed", label: <>완료 <span className="font-mono">{groups.completed.length}</span></> },
-      ]}>
-      <a href={bPath("/api/v1/admin/exports/reports.csv")} download
-        className="queue-export block border border-ink px-3 py-1.5 text-center text-xs font-bold">
-        CSV 내보내기
-      </a>
-      {filtered.length === 0 ? (
-        <p className="p-4 text-sm text-ink-soft">{reports.length ? "해당 상태의 신고가 없습니다." : "아직 접수된 신고가 없습니다."}</p>
-      ) : sections.map((section) => (
-        <section key={section.title || "list"} aria-label={section.title || undefined}>
-          {section.title && <h3 className="border-b border-rule bg-chart px-4 py-1.5 text-xs font-bold">{section.title} <span className="font-mono">{section.items.length}건</span></h3>}
-          <ul>{section.items.map(item)}</ul>
-        </section>
-      ))}
+      <ConsoleTabs label="신고 목록 필터" value={filter} onChange={setFilter} items={FILTERS.map((row) => {
+        const count = reports.filter(row.match).length;
+        return { id: row.id, name: `${row.name} ${count}건`, label: <><span>{row.short}</span><b>{count}</b></> };
+      })}>
+        {items.length === 0 ? (
+          <p className="queue-empty">{reports.length ? "해당 상태의 신고가 없습니다." : "아직 접수된 신고가 없습니다."}</p>
+        ) : <ul>{items.map(item)}</ul>}
+        <a href={bPath("/api/v1/admin/exports/reports.csv")} download className="queue-export">CSV 내보내기</a>
       </ConsoleTabs>
     </div>
   );

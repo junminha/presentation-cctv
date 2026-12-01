@@ -52,7 +52,7 @@ async page => {
   await page.getByRole('button', { name: /증거 검증 신고 1/ }).click();
   const panel = page.getByRole('complementary', { name: '신고 상세', exact: true });
   const tab = name => panel.getByRole('tab', { name, exact: true });
-  await tab('신고 내용').click();
+  await tab('접수').click();
   await page.waitForTimeout(500);
   const gallery = panel.getByRole('list', { name: '신고자 첨부 자료' });
   check('attachment gallery exists', await gallery.count() === 1);
@@ -89,32 +89,32 @@ async page => {
   check('audio does not autoplay', await dialog.locator('audio').evaluate(el => !el.autoplay && el.paused && el.preload === 'none'));
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
   check('media detached on close', await page.locator('dialog audio, dialog video').count() === 0);
-  await tab('CCTV').click();
+  await tab('판단').click();
   await panel.locator('.all-evidence summary').click();
   const frames = panel.getByRole('list', { name: '분석 근거 자료' });
   check('all scan focus all phone frames appear without four limit', await frames.locator('li').count() === 6 && (await frames.textContent()).includes('phone'));
   await frames.getByRole('button', { name: '검증 frame-0 크게 보기', exact: true }).click();
   check('analysis source is clear', (await dialog.textContent()).includes('AI 표시가 포함된 분석본'));
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
-  await tab('분석·보관').click();
+  await tab('마무리').click();
   check('preserve mismatch remains visible', (await panel.textContent()).includes('길이 불일치'));
   check('preserved clip has playback and file info', await panel.getByRole('list', { name: '보존 영상 자료' }).getByRole('button').count() >= 2);
   check('existing ZIP download retained', await panel.getByRole('link', { name: '증거 묶음 다운로드 (ZIP)' }).count() === 1);
   check('preserved clip download link', await panel.getByRole('list', { name: '보존 영상 자료' }).getByRole('link', { name: '다운로드' }).count() === 1);
   for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
-    await tab('신고 내용').click();
+    await tab('접수').click();
     await gallery.getByRole('button', { name: '검증 photo 크게 보기', exact: true }).click();
     check(`${width} modal fits viewport`, await dialog.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
     await page.screenshot({ path: `output/playwright/evidence-${width}.png` });
     await dialog.getByRole('button', { name: '닫기', exact: true }).click();
   }
   await page.getByRole('button', { name: /증거 검증 신고 2/ }).click();
-  await tab('신고 내용').click();
+  await tab('접수').click();
   check('report switch removes prior evidence', !(await panel.textContent()).includes('검증 photo'));
   catalogError = true;
   await page.getByRole('button', { name: /증거 검증 신고 1/ }).click();
-  await tab('신고 내용').click();
+  await tab('접수').click();
   await panel.getByText('자료 목록 점검 중', { exact: true }).waitFor();
   check('catalog errors are readable with retry', await panel.getByRole('button', { name: '자료 다시 불러오기' }).count() === 1);
   const count = requests.filter(path => path.endsWith('/evidence')).length;

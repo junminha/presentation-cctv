@@ -10,7 +10,8 @@ type Recommendation = { agencies: Pick[]; source: string; warnings: string[]; di
 
 // Demo-only agency connection (shared/API.md v0.10): GPT or rules suggest who to contact, a person
 // presses the mock send, and only a record is kept. Nothing leaves this system.
-export function DispatchPanel({ reportId, events, onSent }: { reportId: string; events: ReportEvent[]; onSent: () => void }) {
+// `emphasize`: this report is waiting for an agency, so the next button (추천 받기, then the first unsent agency) is the strong one.
+export function DispatchPanel({ reportId, events, onSent, emphasize = false }: { reportId: string; events: ReportEvent[]; onSent: () => void; emphasize?: boolean }) {
   const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function DispatchPanel({ reportId, events, onSent }: { reportId: string; 
       <section className="dispatch-section">
         <div className="dispatch-head">
           <h3>연결 대상 추천</h3>
-          <button type="button" onClick={recommend} disabled={busy !== null}>
+          <button type="button" onClick={recommend} disabled={busy !== null} className={emphasize && !recommendation ? "panel-primary" : undefined}>
             {busy === "recommend" ? "추천 받는 중…" : recommendation ? "다시 추천 받기" : "추천 받기"}
           </button>
         </div>
@@ -62,6 +63,7 @@ export function DispatchPanel({ reportId, events, onSent }: { reportId: string; 
             <ol className="dispatch-list">
               {recommendation.agencies.map((row) => {
                 const done = sent.some((event) => event.data.agency === row.agency);
+                const next = emphasize && row === recommendation.agencies.find((item) => !sent.some((event) => event.data.agency === item.agency));
                 return (
                   <li key={row.agency}>
                     <div className="dispatch-row">
@@ -74,7 +76,7 @@ export function DispatchPanel({ reportId, events, onSent }: { reportId: string; 
                       <textarea rows={5} maxLength={1000} value={drafts[row.agency] ?? row.message}
                         onChange={(event) => setDrafts({ ...drafts, [row.agency]: event.target.value })} />
                     </label>
-                    <button type="button" disabled={busy !== null || !(drafts[row.agency] ?? row.message).trim()} onClick={() => send(row)}>
+                    <button type="button" disabled={busy !== null || !(drafts[row.agency] ?? row.message).trim()} onClick={() => send(row)} className={next ? "panel-primary" : undefined}>
                       {busy === row.agency ? "기록 중…" : `${row.name}에 모의 전송`}
                     </button>
                   </li>

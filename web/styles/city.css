@@ -755,7 +755,7 @@ kbd {
 .storyboard-ranking { border-collapse: collapse; margin-top: 13px; width: 100%; font: 11px "JetBrains Mono", monospace; }
 .storyboard-ranking td, .storyboard-ranking th { padding: 5px 4px; border-bottom: 1px solid #d4e0e3; text-align: left; }
 .storyboard-ranking .chosen { color: #a53e08; background: #fceadf; font-weight: 700; }
-.storyboard-feed { position: absolute; right: 395px; bottom: 61px; z-index: 9; width: min(34vw, 480px); max-width: none; margin: 0; padding: 5px; background: #111823; color: #f0f5f8; box-shadow: 0 14px 36px #17243142; }
+.storyboard-feed { position: absolute; right: calc(35px + 360px * var(--phone-scale, 1)); bottom: 61px; z-index: 9; width: min(34vw, 480px); max-width: none; margin: 0; padding: 5px; background: #111823; color: #f0f5f8; box-shadow: 0 14px 36px #17243142; }
 .storyboard-feed canvas, .storyboard-feed video, .storyboard-feed img { width: 100%; aspect-ratio: 16 / 9; display: block; object-fit: contain; background: #111823; border-radius: 0; }
 .storyboard-feed figcaption { display: flex; align-items: center; justify-content: space-between; padding: 7px 5px; gap: 8px; color: #c7d4dd; font: 11px "JetBrains Mono", monospace; }
 .storyboard-feed-badge { position: absolute; left: 13px; top: 11px; pointer-events: none; color: #fff; background: #193043e8; padding: 4px 6px; font-size: 11px; }
@@ -897,3 +897,12 @@ kbd {
 }
 .incident-label { position: relative; display: block; white-space: nowrap; pointer-events: none; padding: 6px 10px; border-radius: 4px; background: #b93047; color: #fff; font: 700 14px var(--font-pretendard), sans-serif; box-shadow: 0 3px 10px #13334440; }
 .incident-label::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #b93047; }
+.evidence-picks { display: flex; gap: 4px; }
+.evidence-picks button { font: inherit; color: #c7d4dd; background: transparent; border: 1px solid #3a5160; padding: 2px 6px; cursor: pointer; }
+.evidence-picks button[aria-pressed="true"] { color: #fff; background: #b7480d; border-color: #b7480d; }
+
+/* Map-centred admin console: keep city map controls clear of the report panel floating over the map's right edge. */
+@media (min-width: 1024px) {
+  .console-map:has(.console-detail) .map-zoom { right: 524px; }
+  .console-map:has(.console-detail) .map-north { right: 526px; }
+}

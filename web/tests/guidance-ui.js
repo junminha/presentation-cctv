@@ -71,10 +71,17 @@ async page => {
   const results = [];
   const guidance = () => page.getByRole('region', { name: 'CCTV 안내 및 대응' });
   const detailPanel = () => page.getByRole('complementary', { name: '신고 상세', exact: true });
+  // The console detail panel is organised by step: CCTV guidance sits in 판단, the response plan in 처리,
+  // and the radius/analysis tools in 판단 behind "검색 반경·다시 분석". /live keeps its own tabs.
+  const CONSOLE_TAB = { CCTV: '판단', '대응': '처리', '분석·보관': '판단' };
   async function switchTab(path, name) {
     const list = path === '/' ? detailPanel().getByRole('tablist', { name: '신고 상세 탭' })
       : page.getByRole('tablist', { name: '분석 기록 탭' });
-    await list.getByRole('tab', { name, exact: true }).click();
+    await list.getByRole('tab', { name: path === '/' ? CONSOLE_TAB[name] ?? name : name, exact: true }).click();
+    if (path === '/' && name === '분석·보관') {
+      const more = detailPanel().locator('details.panel-more');
+      if (await more.getAttribute('open') === null) await more.locator('summary').first().click();
+    }
   }
   const responseArea = (path) => path === '/' ? detailPanel() : guidance();
   // /live v2 keeps the selected camera in the fixed situation card across sidebar tabs.
@@ -95,7 +102,7 @@ async page => {
       reset(); scenario = 'normal';
       await visit(path);
       await has(guidance(), 'CCTV 4대');
-      await has(guidance(), '웹캠 영상 후보 3대');
+      await has(guidance(), 'CCTV 영상 후보 3대');
       await switchTab(path, '대응');
       await has(responseArea(path), '긴급');
       await has(responseArea(path), '119 신고 여부 확인');
