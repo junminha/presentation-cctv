@@ -101,3 +101,47 @@ def test_conflicting_photo_does_not_resolve_the_claimed_nearby_incident():
 
     assert result["case"] == "TYPE_MISMATCH"
     assert result["linked_incident_id"] is None
+
+
+# The report is matched against what the CCTV in the search radius show, like the original pipeline.
+from simulation import from_cameras  # noqa: E402
+
+
+def text_decision(event, description):
+    return decide(report_at(event, description), [], {"incidents": []})
+
+
+def test_cctv_scene_matching_the_reported_type_is_linked_even_far_from_the_pin():
+    fall = incident("fall", "FALL_SUSPECTED", -100, 60)
+    trash = incident("trash", "ILLEGAL_DUMPING", -120, 40)
+    report = report_at(incident("pin", "OTHER", -100, 0), "사람이 쓰러져 있어요")
+    result = from_cameras(report, decide(report, [], {"incidents": []}), [trash, fall])
+
+    assert result["case"] == "MATCH"
+    assert result["linked_incident_ids"] == ["fall"]
+
+
+def test_report_without_a_type_groups_every_scene_the_cctv_show():
+    one = incident("one", "FALL_SUSPECTED", 0, 0)
+    two = incident("two", "ILLEGAL_DUMPING", 10, 0)
+    report = report_at(one, "")
+    result = from_cameras(report, decide(report, [], {"incidents": []}), [one, two])
+
+    assert result["case"] == "MULTIPLE"
+    assert set(result["linked_incident_ids"]) == {"one", "two"}
+
+
+def test_cctv_showing_only_another_type_is_not_linked():
+    trash = incident("trash", "ILLEGAL_DUMPING", 0, 0)
+    report = report_at(trash, "사람이 쓰러져 있어요")
+    result = from_cameras(report, decide(report, [], {"incidents": []}), [trash])
+
+    assert result["case"] == "TYPE_MISMATCH"
+    assert result["linked_incident_ids"] == []
+
+
+def test_photo_decision_is_kept():
+    person = incident("person", "FALL_SUSPECTED", -187, 1)
+    report = report_at(person, "")
+    decided = decide(report, [{"visible": ["person"]}], {"incidents": [person]})
+    assert from_cameras(report, decided, []) is decided

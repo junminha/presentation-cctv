@@ -79,6 +79,7 @@ def decide(report, captures, world):
     observed = several or photo_events or active
     group = group or ([linked] if linked else [])
     return dict(
+        photo_based=bool(photos),
         case=case,
         claimed_type=claimed or (several[0]["type"] if several else "OTHER"),
         observed_types=[e["type"] for e in observed],
@@ -91,6 +92,48 @@ def decide(report, captures, world):
         ],
         warnings=warnings,
         nearby=observed,
+    )
+
+
+def from_cameras(report, decision, seen):
+    """Like the original pipeline: the report is matched against what the CCTV in the search radius
+    actually show. `seen` are the active scenes visible from those cameras."""
+    if decision.get("photo_based"):
+        return decision  # the attached photo already showed which scene this is
+    text = " ".join([report.get("description", ""), report.get("details", "")]).strip()
+    claimed = classify(text) if text else None
+    same = [e for e in seen if claimed and e["type"] == claimed]
+    warnings, group = [], []
+    if same:
+        group = same
+        case = "MATCH" if len(same) == 1 else "MULTIPLE"
+        if len(same) > 1:
+            warnings.append(f"반경 안 CCTV에서 신고와 같은 상황 {len(same)}건이 보여 이 신고 하나로 함께 처리합니다.")
+    elif claimed and seen:
+        case = "TYPE_MISMATCH"
+        warnings.append("반경 안 CCTV에 신고 내용과 다른 상황만 보입니다. 담당자 확인이 필요합니다.")
+    elif not claimed and seen:
+        group = seen
+        case = "LOCATION_MATCH" if len(seen) == 1 else "MULTIPLE"
+        warnings.append(
+            "신고 설명만으로 상황을 정할 수 없어, 반경 안 CCTV에 보인 "
+            + ("상황으로 연결했습니다." if len(seen) == 1 else f"상황 {len(seen)}건을 이 신고 하나로 함께 처리합니다.")
+        )
+    elif decision["case"] == "ALREADY_RESOLVED":
+        return decision
+    else:
+        case = "NO_EVIDENCE"
+        warnings.append("반경 안 CCTV에서 신고 내용과 같은 장면을 찾지 못했습니다.")
+    return dict(
+        photo_based=False,
+        case=case,
+        claimed_type=claimed or (group[0]["type"] if group else "OTHER"),
+        observed_types=[e["type"] for e in (group or seen)],
+        linked_incident_id=group[0]["id"] if group else None,
+        linked_incident_ids=[e["id"] for e in group],
+        capture_findings=decision.get("capture_findings", []),
+        warnings=[w for w in decision["warnings"] if "첨부" in w] + warnings,
+        nearby=group or seen,
     )
 
 
@@ -255,19 +298,31 @@ class Pipeline:
         stage("CLASSIFIED", 0.12)
         self.adapter.sync_store(self.store)
         base, attempts, found = report["radius_m"], [], []
-        linked = decision.get("linked_incident_ids") or (
-            [decision["linked_incident_id"]] if decision["linked_incident_id"] else []
-        )
-        targets = set(linked) if linked else {e["id"] for e in decision["nearby"]}
+        text = " ".join([report.get("description", ""), report.get("details", "")]).strip()
+        claimed = classify(text) if text else None
+        photo_ids = set(decision.get("linked_incident_ids") or []) or {e["id"] for e in decision["nearby"]}
+
+        def wanted(event):
+            # Search the cameras for the reported situation (or, from a photo, that photo's scene).
+            if decision.get("photo_based"):
+                return event["id"] in photo_ids
+            return not claimed or event["type"] == claimed
+
+        seen = []
         for step in range(params.get("expand_steps", 2) + 1):
             radius = base + step * 100
             found = candidates({**report, "radius_m": radius}, scene)
             attempts.append(dict(radius_m=radius, webcams=len(found)))
-            if not targets or any(
-                any(e["id"] in targets for e in visible_incidents(c, scene))
-                for c in found
-            ):
+            seen = list({e["id"]: e for c in found for e in visible_incidents(c, scene)}.values())
+            if any(wanted(e) for e in seen):
                 break
+        decision = from_cameras(report, decision, seen)
+        incident = decision["claimed_type"]
+        result.update(decision=decision, warnings=decision["warnings"])
+        result["classification"]["incident_type"] = incident
+        linked = decision.get("linked_incident_ids") or []
+        # Only the scenes this report is about are followed up (a photo with no settled scene: its subjects).
+        targets = set(linked) if linked or not decision.get("photo_based") else {e["id"] for e in decision["nearby"]}
         result["search"] = dict(
             base_radius_m=base,
             radius_m=radius,
