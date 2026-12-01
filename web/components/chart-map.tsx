@@ -85,6 +85,7 @@ export default function ChartMap(props: MapProps) {
         selectedPoint={chosen}
         fitReport={Boolean(props.selected && !props.draft)}
         inset={props.inset}
+        fullExtent
         radius={props.selected?.radius_m || 0}
         rankedCameras={rankedCameras}
         onPick={props.picking ? (x, z) => props.onPick(toGeo(x, z)) : undefined}

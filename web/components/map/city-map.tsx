@@ -25,6 +25,8 @@ export type CityMapProps = {
   centerPin?: boolean;
   // Only the 3D city (the mini map): no panning into the drawn surroundings.
   cityOnly?: boolean;
+  // Admin map: zoom out as far as the whole drawn map instead of stopping at the 3D city.
+  fullExtent?: boolean;
 };
 
 export const CityMap = dynamic<CityMapProps>(

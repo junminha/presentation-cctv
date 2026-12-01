@@ -67,6 +67,7 @@ function MapBehavior({
   centerPin,
   onPick,
   followPlayer,
+  fullExtent,
 }: CityMapProps) {
   const map = useMap();
   const x = selectedPoint?.x;
@@ -83,7 +84,8 @@ function MapBehavior({
     const container = map.getContainer();
     // Zooming out stops once the drawn surroundings fill the view.
     // Zooming out stops once the whole 3D city fits; map labels keep one on-screen size at any zoom.
-    const limitZoom = () => map.setMinZoom(map.getBoundsZoom(CITY_BOUNDS, false));
+    const limitZoom = () =>
+      map.setMinZoom(fullExtent ? map.getBoundsZoom(VIEW_LIMIT, true) : map.getBoundsZoom(CITY_BOUNDS, false));
     const scaleLabels = () => container.style.setProperty("--map-unit", String(2 ** map.getZoom()));
     limitZoom();
     scaleLabels();
@@ -97,7 +99,7 @@ function MapBehavior({
       observer.disconnect();
       map.off("zoomend", scaleLabels);
     };
-  }, [map]);
+  }, [map, fullExtent]);
 
   useEffect(() => {
     if (followPlayer && playerX !== undefined && playerZ !== undefined) {
