@@ -539,6 +539,11 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         return {'type': 'snapshot', 'reports': reports, 'cameras': store.cameras(), 'time': utc(),
                 'worker_running': worker_running()}
 
+    # Same snapshot as the socket, for browsers on other computers that reach only the web server.
+    @app.get('/api/v1/admin/overview', dependencies=[Depends(admin)])
+    def overview_now():
+        return overview()
+
     @app.websocket('/ws/v1/admin')
     async def admin_socket(websocket: WebSocket):
         origin = websocket.headers.get('origin')

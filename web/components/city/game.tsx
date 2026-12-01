@@ -138,6 +138,8 @@ export default function Game() {
         const w = await getWorld();
         if (stopped) return;
         applyWorld(w);
+        // The backend listens only on this computer; other computers rely on the 1.8 s poll below.
+        if (!["127.0.0.1", "localhost"].includes(location.hostname)) return;
         socket = new WebSocket("ws://127.0.0.1:4311/ws/v1/demo");
         socket.onmessage = (e) => {
           if (!stopped) applyWorld(JSON.parse(e.data).world);

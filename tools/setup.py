@@ -55,8 +55,11 @@ def main():
     npm = shutil.which("npm.cmd") or shutil.which("npm")
     if not npm:
         raise SystemExit("Node.js 20.9+ is required: https://nodejs.org/")
-    if not (ROOT / "web/node_modules/next").exists():
+    web_marker = ROOT / "runtime/.web-deps"
+    lock = hashlib.sha256((ROOT / "web/package-lock.json").read_bytes()).hexdigest()
+    if not (ROOT / "web/node_modules/next").exists() or (web_marker.exists() and web_marker.read_text() != lock):
         run([npm, "ci"], cwd=ROOT / "web")
+    web_marker.write_text(lock)
     browser_dir = tools / "browsers"
     env = {
         **os.environ,
@@ -96,8 +99,15 @@ def main():
         [str(ffmpeg / "ffmpeg.exe"), "-L"], stderr=subprocess.STDOUT
     )
     (ffmpeg / "LICENSE-information.txt").write_bytes(license_text)
-    if not (ROOT / "web/.next/BUILD_ID").exists():
+    # Rebuild after a git pull too, so a computer that updates from GitHub serves the new code.
+    built = ROOT / "runtime/.web-build"
+    try:
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        head = ""
+    if not (ROOT / "web/.next/BUILD_ID").exists() or (head and (not built.exists() or built.read_text() != head)):
         run([npm, "run", "build"], cwd=ROOT / "web")
+        built.write_text(head)
     print("SafeLink setup ready.", flush=True)
 
 
