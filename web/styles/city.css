@@ -906,3 +906,6 @@ kbd {
   .console-map:has(.console-detail) .map-zoom { right: 524px; }
   .console-map:has(.console-detail) .map-north { right: 526px; }
 }
+
+/* Focus can wait on evidence clips (one per chosen CCTV): show the count so the loop does not look stuck. */
+.storyboard-wait { margin: 8px 0 0; padding: 6px 9px; border-left: 3px solid #b7480d; background: #fbeee6; color: #6e2c09; font-size: 13px; font-weight: 600; }

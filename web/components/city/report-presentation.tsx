@@ -33,7 +33,7 @@ export function ReportPresentation({
   paused: boolean;
   queued: number;
   onSkip: () => void;
-  feed: RefObject<HTMLCanvasElement | null>;
+  feed: RefObject<HTMLImageElement | null>;
   showingFeed: boolean;
 }) {
   const { phase, radius, count } = beat;
@@ -78,6 +78,21 @@ export function ReportPresentation({
       analysis?.warnings[0] ??
       (report?.job.error || "CCTV에서 관련 장면을 확인하지 못했습니다."),
   }[phase];
+  // Focus waits for the server to save one evidence clip per chosen CCTV; say so instead of looking stuck.
+  const analysing = report?.job.state === "running" || report?.job.state === "queued";
+  const clipsTotal = story.chosen.length;
+  const clipsDone =
+    report?.job.stage === "FOCUSED_ANALYSIS"
+      ? Math.min(clipsTotal, Math.max(0, Math.round(((report.job.progress - 0.6) / 0.3) * clipsTotal)))
+      : report?.job.stage === "SUMMARIZING"
+        ? clipsTotal
+        : 0;
+  const waiting =
+    phase === "focus" && analysing && clipsTotal > 0
+      ? clipsDone < clipsTotal
+        ? `선정 CCTV 증거 영상 저장 중 · ${clipsDone}/${clipsTotal}대 완료`
+        : "증거 영상 저장 완료 · 결과 정리 중"
+      : null;
 
   return (
     <>
@@ -93,6 +108,11 @@ export function ReportPresentation({
         </div>
         <h2 data-stage={phase}>{beat.label}</h2>
         <p className="storyboard-message">{message}</p>
+        {waiting && (
+          <p className="storyboard-wait" role="status">
+            {waiting}
+          </p>
+        )}
         {report?.description && <blockquote>“{report.description}”</blockquote>}
         <ol>
           {STORY_LABELS.map((label, index) => (
@@ -156,12 +176,8 @@ export function ReportPresentation({
           <span className="storyboard-feed-badge">
             ● 시연 CCTV · 현재 도시 모형
           </span>
-          <canvas
-            ref={feed}
-            width={480}
-            height={270}
-            aria-label="가상 CCTV 관찰 화면"
-          />
+          {/* An image, not a canvas: updating a 2D canvas over the 3D view left a white patch on some GPUs. */}
+          <img ref={feed} width={480} height={270} alt="가상 CCTV 관찰 화면" />
           <figcaption>
             <b data-feed-camera>
               {phase === "focus"

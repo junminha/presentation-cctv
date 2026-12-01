@@ -84,7 +84,7 @@ export default function Game() {
   const storyboard = reportStory(presented);
   const beat = storyboard.beats[storyStep] ?? storyboard.beats.at(-1)!;
   const nextBeatReady = storyboard.beats[storyStep + 1]?.ready;
-  const feedCanvas = useRef<HTMLCanvasElement>(null);
+  const feedCanvas = useRef<HTMLImageElement>(null);
   const latestDetail = useRef<ReportDetail | null>(null);
   const worldRef = useRef<World | null>(null);
   const microphone = useRef<MediaRecorder | null>(null);

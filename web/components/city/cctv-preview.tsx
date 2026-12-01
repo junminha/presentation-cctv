@@ -25,6 +25,36 @@ export function setCctvView(
   camera.updateProjectionMatrix();
 }
 
+function markFailed(image: HTMLImageElement) {
+  image.dataset.error = "true";
+}
+
+// WebGL rows run bottom-up; flip them, encode the frame and show it in the feed image.
+function paint(
+  output: HTMLImageElement,
+  scratch: HTMLCanvasElement,
+  image: ImageData,
+  buffer: Uint8Array,
+  id: string,
+) {
+  const stride = WIDTH * 4;
+  for (let y = 0; y < HEIGHT; y++) {
+    const start = (HEIGHT - 1 - y) * stride;
+    image.data.set(buffer.subarray(start, start + stride), y * stride);
+  }
+  scratch.getContext("2d")?.putImageData(image, 0, 0);
+  scratch.toBlob((blob) => {
+    if (!blob) return;
+    const previous = output.src;
+    output.src = URL.createObjectURL(blob);
+    if (previous.startsWith("blob:")) URL.revokeObjectURL(previous);
+    output.dataset.camera = id;
+    output.alt = `${id} CCTV 관찰 화면`;
+    const caption = output.parentElement?.querySelector("[data-feed-camera]");
+    if (caption) caption.textContent = id;
+  }, "image/jpeg", 0.85);
+}
+
 export function CctvPreview({
   channels,
   fps,
@@ -34,7 +64,7 @@ export function CctvPreview({
   channels: CityCamera[];
   fps: number;
   paused: boolean;
-  output: RefObject<HTMLCanvasElement | null>;
+  output: RefObject<HTMLImageElement | null>;
 }) {
   const { gl, scene } = useThree();
   const resources = useRef<{
@@ -42,7 +72,7 @@ export function CctvPreview({
     camera: THREE.PerspectiveCamera;
     buffer: Uint8Array<ArrayBuffer>;
     image: ImageData;
-    reading: boolean;
+    scratch: HTMLCanvasElement;
   } | null>(null);
   const elapsed = useRef(Number.POSITIVE_INFINITY);
   const index = useRef(0);
@@ -59,7 +89,7 @@ export function CctvPreview({
       camera,
       buffer: new Uint8Array(WIDTH * HEIGHT * 4),
       image: new ImageData(WIDTH, HEIGHT),
-      reading: false,
+      scratch: Object.assign(document.createElement("canvas"), { width: WIDTH, height: HEIGHT }),
     };
     return () => {
       resources.current = null;
@@ -72,7 +102,7 @@ export function CctvPreview({
     const canvas = output.current;
     if (paused || !state || !canvas || !channels.length) return;
     elapsed.current += delta;
-    if (elapsed.current < 1 / fps || state.reading) return;
+    if (elapsed.current < 1 / fps) return;
     elapsed.current = 0;
     const channel = channels[index.current++ % channels.length];
     setCctvView(state.camera, channel);
@@ -82,44 +112,16 @@ export function CctvPreview({
     gl.setRenderTarget(state.target);
     try {
       gl.render(scene, state.camera);
+      // Synchronous read: the async readback left a target-sized patch on the main view (480x270 at 1-3 FPS is cheap).
+      gl.readRenderTargetPixels(state.target, 0, 0, WIDTH, HEIGHT, state.buffer);
+    } catch {
+      markFailed(canvas);
+      return;
     } finally {
       gl.setRenderTarget(previousTarget);
       if (annotations) annotations.visible = true;
     }
-    state.reading = true;
-    void gl
-      .readRenderTargetPixelsAsync(
-        state.target,
-        0,
-        0,
-        WIDTH,
-        HEIGHT,
-        state.buffer,
-      )
-      .then(() => {
-        if (resources.current !== state || output.current !== canvas) return;
-        const stride = WIDTH * 4;
-        for (let y = 0; y < HEIGHT; y++) {
-          const start = (HEIGHT - 1 - y) * stride;
-          state.image.data.set(
-            state.buffer.subarray(start, start + stride),
-            y * stride,
-          );
-        }
-        canvas.getContext("2d")?.putImageData(state.image, 0, 0);
-        canvas.dataset.camera = channel.id;
-        canvas.setAttribute("aria-label", `${channel.id} CCTV 관찰 화면`);
-        const caption =
-          canvas.parentElement?.querySelector("[data-feed-camera]");
-        if (caption) caption.textContent = channel.id;
-      })
-      .catch(() => {
-        if (resources.current === state && output.current === canvas)
-          canvas.dataset.error = "true";
-      })
-      .finally(() => {
-        state.reading = false;
-      });
+    paint(canvas, state.scratch, state.image, state.buffer, channel.id);
   });
   return null;
 }

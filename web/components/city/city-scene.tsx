@@ -29,7 +29,7 @@ type StoryShot = {
   feed?: {
     channels: CityCamera[];
     fps: number;
-    output: RefObject<HTMLCanvasElement | null>;
+    output: RefObject<HTMLImageElement | null>;
   };
 };
 

@@ -390,7 +390,7 @@ class Pipeline:
         stage("FOCUSED_ANALYSIS", 0.6)
         observations, selected_seen = [], set()
         folder = Path(self.settings.analysis_dir) / report["report_id"]
-        for row in selected:
+        for done, row in enumerate(selected, 1):
             focus, seen = sample_camera(
                 camera_by_id[row["camera_id"]], focus_timeline, targets
             )
@@ -456,6 +456,10 @@ class Pipeline:
                 )
                 for f in dict.fromkeys(o["finding"] for o in focus["observations"])
             )
+            # Clips are saved one camera at a time; the city presentation shows how many are done.
+            with self.world.lock:
+                self.world.check(generation)
+                self.store.update_job(job["id"], "FOCUSED_ANALYSIS", 0.6 + 0.3 * done / len(selected))
         if decision["linked_incident_id"] not in selected_seen:
             decision["linked_incident_id"] = None
         for row in result["cameras"]:
