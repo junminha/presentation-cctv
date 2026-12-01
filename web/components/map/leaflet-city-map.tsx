@@ -21,7 +21,7 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
-import { CityMapArtwork } from "./city-map-artwork";
+import { CityMapArtwork, SURROUND_LIMIT } from "./city-map-artwork";
 import type { CityMapProps, MapPoint } from "./city-map";
 
 const CITY_BOUNDS: LatLngBoundsExpression = [
@@ -31,6 +31,11 @@ const CITY_BOUNDS: LatLngBoundsExpression = [
 const ART_BOUNDS: LatLngBoundsExpression = [
   [-500, -600],
   [500, 600],
+];
+// How far the map may pan and zoom out: the city plus a ring of its drawn surroundings.
+const VIEW_LIMIT: LatLngBoundsExpression = [
+  [-SURROUND_LIMIT.z1, SURROUND_LIMIT.x0],
+  [-SURROUND_LIMIT.z0, SURROUND_LIMIT.x1],
 ];
 const OVERLAY = {
   viewBox: "-600 -500 1200 1000",
@@ -76,9 +81,13 @@ function MapBehavior({
 
   useEffect(() => {
     const container = map.getContainer();
-    const observer = new ResizeObserver(() =>
-      map.invalidateSize({ pan: false }),
-    );
+    // Zooming out stops once the drawn surroundings fill the view.
+    const limitZoom = () => map.setMinZoom(map.getBoundsZoom(VIEW_LIMIT, true));
+    limitZoom();
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize({ pan: false });
+      limitZoom();
+    });
     observer.observe(container);
     return () => observer.disconnect();
   }, [map]);
@@ -237,7 +246,8 @@ function MapView(props: CityMapProps) {
         zoomDelta={0.5}
         minZoom={-5}
         maxZoom={4}
-        maxBounds={ART_BOUNDS}
+        maxBounds={VIEW_LIMIT}
+        maxBoundsViscosity={1}
         zoomControl={false}
         attributionControl={false}
         dragging={!followPlayer}

@@ -1,10 +1,12 @@
 import city from "../../../shared/city.json";
 
-// Decorative surroundings so the map never ends at the demo city's edge. Not part of the simulated city:
-// no cameras, incidents or reports live here.
-const CITY_BOX = { x0: -244, x1: 238, z0: -192, z1: 194 };
-const SHORE = 186;
-const STEP = 64;
+// Decorative surroundings so the map does not stop at the demo city's edge. They follow the city's own
+// pattern (its streets continue outward, buildings sit along them) and fade with distance.
+// Not part of the simulated city: no cameras, incidents or reports live here.
+type P = [number, number];
+const CITY_EDGE = { x0: -232, x1: 224, z0: -176, z1: 186 };
+export const SURROUND_LIMIT = { x0: -390, x1: 390, z0: -330, z1: 270 };
+const SHORE = 188;
 function seeded(seed: number) {
   let value = seed;
   return () => {
@@ -12,43 +14,68 @@ function seeded(seed: number) {
     return value / 4294967296;
   };
 }
-const outsideCity = (x0: number, z0: number, x1: number, z1: number) =>
-  x1 < CITY_BOX.x0 || x0 > CITY_BOX.x1 || z1 < CITY_BOX.z0 || z0 > CITY_BOX.z1;
-const OUTSKIRTS = (() => {
+const outside = (x: number, z: number, pad = 0) =>
+  Math.max(CITY_EDGE.x0 - pad - x, x - CITY_EDGE.x1 - pad, CITY_EDGE.z0 - pad - z, z - CITY_EDGE.z1 - pad, 0);
+const fade = (x: number, z: number) => Math.max(0.28, 1 - outside(x, z) / 210);
+// A gently wavy line between two points, like the city's hand-laid streets.
+function wavy(from: P, to: P, random: () => number, amplitude = 5): P[] {
+  const steps = Math.max(3, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / 14));
+  const phase = random() * Math.PI * 2;
+  const nx = -(to[1] - from[1]), nz = to[0] - from[0], len = Math.hypot(nx, nz) || 1;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const wobble = Math.sin(t * Math.PI * 1.6 + phase) * amplitude * Math.sin(t * Math.PI);
+    return [from[0] + (to[0] - from[0]) * t + (nx / len) * wobble, from[1] + (to[1] - from[1]) * t + (nz / len) * wobble] as P;
+  });
+}
+const SURROUNDINGS = (() => {
   const random = seeded(20261201);
-  const lines: number[] = [];
-  for (let v = -600; v <= 600; v += STEP) lines.push(v);
-  const blocks: { x: number; z: number; w: number; d: number; park: boolean; style: number }[] = [];
-  for (let i = 0; i < lines.length - 1; i++)
-    for (let j = 0; j < lines.length - 1; j++) {
-      const x0 = lines[i] + 7, x1 = lines[i + 1] - 7, z0 = lines[j] + 7, z1 = lines[j + 1] - 7;
-      if (z0 < -500 || z1 > SHORE || !outsideCity(x0, z0, x1, z1)) continue;
-      if (random() < 0.09) {
-        blocks.push({ x: x0 + 2, z: z0 + 2, w: x1 - x0 - 4, d: z1 - z0 - 4, park: true, style: 0 });
-        continue;
-      }
-      // Two rows of buildings facing the streets, like the city blocks.
-      for (const row of [z0, (z0 + z1) / 2 + 2]) {
-        let x = x0;
-        while (x < x1 - 8) {
-          const w = Math.min(10 + random() * 14, x1 - x);
-          const d = 9 + random() * ((z1 - z0) / 2 - 12);
-          if (w >= 7) blocks.push({ x, z: row, w, d, park: false, style: Math.floor(random() * 5) });
-          x += w + 3 + random() * 4;
-        }
+  const L = SURROUND_LIMIT;
+  const roads: { points: P[]; kind: "arterial" | "street" }[] = [];
+  // City streets carried past the edge.
+  for (const [x, top] of [[-200, -148], [-115, -153], [-47, -161], [43, -147], [105, -145], [192, -153]] as const)
+    roads.push({ points: wavy([x, top], [x + (random() - 0.5) * 24, L.z0], random), kind: x === -200 || x === 43 ? "arterial" : "street" });
+  for (const [z, kind] of [[-150, "street"], [0, "street"], [166, "arterial"]] as const) {
+    roads.push({ points: wavy([-200, z], [L.x0, z + (random() - 0.5) * 16], random, 4), kind });
+    roads.push({ points: wavy([194, z], [L.x1, z + (random() - 0.5) * 16], random, 4), kind });
+  }
+  roads.push({ points: wavy([218, -151], [L.x1, -245], random, 3), kind: "arterial" });
+  roads.push({ points: wavy([-226, 105], [-330, SHORE - 6], random, 3), kind: "arterial" });
+  // An outer loop and a few cross streets, laid out like the city's.
+  roads.push({ points: wavy([L.x0, -262], [L.x1, -258], random, 7), kind: "street" });
+  roads.push({ points: wavy([-305, L.z0], [-312, SHORE - 4], random, 6), kind: "street" });
+  roads.push({ points: wavy([300, L.z0], [306, SHORE - 4], random, 6), kind: "street" });
+  roads.push({ points: wavy([-305, -75], [-200, -70], random, 3), kind: "street" });
+  roads.push({ points: wavy([194, 82], [L.x1, 90], random, 3), kind: "street" });
+
+  const buildings: { x: number; z: number; w: number; d: number; r: number; style: number; o: number }[] = [];
+  const taken: P[] = [];
+  const nearRoad = (x: number, z: number) =>
+    roads.some((road) => road.points.some((p) => Math.hypot(p[0] - x, p[1] - z) < 8.5));
+  for (const road of roads)
+    for (let i = 0; i < road.points.length - 1; i++) {
+      const [ax, az] = road.points[i], [bx, bz] = road.points[i + 1];
+      const angle = Math.atan2(bz - az, bx - ax);
+      for (const side of [-1, 1]) {
+        if (random() < 0.3) continue; // the city leaves gaps between houses too
+        const w = 7 + random() * 15, d = 7 + random() * 12;
+        const offset = (road.kind === "arterial" ? 13 : 10) + d / 2 + random() * 5;
+        const x = (ax + bx) / 2 - Math.sin(angle) * offset * side;
+        const z = (az + bz) / 2 + Math.cos(angle) * offset * side;
+        if (outside(x, z) < 6 || z > SHORE - 8 || x < L.x0 || x > L.x1 || z < L.z0) continue;
+        if (taken.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 17) || nearRoad(x, z)) continue;
+        taken.push([x, z]);
+        buildings.push({ x, z, w, d, r: angle + (random() - 0.5) * 0.2, style: Math.floor(random() * 5), o: fade(x, z) });
       }
     }
-  const streets = [
-    ...lines.map((x) => `M${x} -500L${x} ${SHORE}`),
-    ...lines.filter((z) => z < SHORE).map((z) => `M-600 ${z}L600 ${z}`),
+  const parks = [
+    { x: -350, z: -200, w: 40, d: 46, r: 0.1 },
+    { x: 345, z: 30, w: 34, d: 50, r: -0.08 },
+    { x: 120, z: -300, w: 52, d: 30, r: 0.05 },
   ];
-  const arterials = [
-    "M-200 -148L-206 -500", "M43 -147L40 -500",
-    "M218 -151L600 -372", "M-226 105L-366 186",
-    "M195 162L600 172", "M-190 167L-600 174",
-  ];
-  return { blocks, streets, arterials };
+  return { roads, buildings, parks };
 })();
+const line = (points: P[]) => points.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
 
 export function CityMapArtwork({ dark }: { dark: boolean }) {
   return (
@@ -60,39 +87,27 @@ export function CityMapArtwork({ dark }: { dark: boolean }) {
         height={1000}
         fill={dark ? "#172b28" : "#f2f0e8"}
       />
-      <g opacity={0.82}>
-        {OUTSKIRTS.blocks.map((b, i) => (
-          <rect
-            key={i}
-            x={b.x}
-            y={b.z}
-            width={b.w}
-            height={b.d}
-            fill={b.park ? (dark ? "#243d2c" : "#d6e6c8") : dark ? "#34403a" : ["#e2dacd", "#e4ddd3", "#dcdee0", "#d8dde0", "#e4d9cb"][b.style]}
-            stroke={dark ? "#566352" : "#c4bfb3"}
-            strokeWidth={0.6}
-          />
-        ))}
-        {OUTSKIRTS.streets.map((d) => (
-          <path key={d} d={d} stroke={dark ? "#384436" : "#ffffff"} strokeWidth={6} fill="none" />
-        ))}
-      </g>
-      {/* The demo city sits on clear ground; the surroundings stop at its edge. */}
-      <rect
-        x={CITY_BOX.x0}
-        y={CITY_BOX.z0}
-        width={CITY_BOX.x1 - CITY_BOX.x0}
-        height={CITY_BOX.z1 - CITY_BOX.z0}
-        fill={dark ? "#172b28" : "#f2f0e8"}
-      />
-      <g opacity={0.82}>
-        {OUTSKIRTS.arterials.map((d) => (
-          <g key={d}>
-            <path d={d} stroke={dark ? "#6b705b" : "#c6c1b5"} strokeWidth={11.8} fill="none" strokeLinecap="round" />
-            <path d={d} stroke={dark ? "#595a40" : "#fff4c5"} strokeWidth={10} fill="none" strokeLinecap="round" />
-          </g>
-        ))}
-      </g>
+      {SURROUNDINGS.parks.map((p, i) => (
+        <rect key={i} x={p.x - p.w / 2} y={p.z - p.d / 2} width={p.w} height={p.d}
+          transform={`rotate(${(p.r * 180) / Math.PI} ${p.x} ${p.z})`}
+          fill={dark ? "#243d2c" : "#cce2bc"} stroke={dark ? "#3b4b34" : "#c6d1b5"} strokeWidth={1}
+          opacity={fade(p.x, p.z)} />
+      ))}
+      {SURROUNDINGS.roads.map((r, i) => (
+        <g key={i}>
+          <path d={line(r.points)} stroke={dark ? "#6b705b" : "#c6c1b5"} strokeWidth={(r.kind === "arterial" ? 11 : 7) + 1.8}
+            fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={line(r.points)}
+            stroke={dark ? (r.kind === "arterial" ? "#595a40" : "#384436") : r.kind === "arterial" ? "#fff4c5" : "#ffffff"}
+            strokeWidth={r.kind === "arterial" ? 11 : 7} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ))}
+      {SURROUNDINGS.buildings.map((b, i) => (
+        <rect key={i} x={b.x - b.w / 2} y={b.z - b.d / 2} width={b.w} height={b.d}
+          transform={`rotate(${(b.r * 180) / Math.PI} ${b.x} ${b.z})`}
+          fill={dark ? "#38423a" : ["#dbd2c4", "#ded6cb", "#d4d6d8", "#ced4d7", "#ddd0c0"][b.style]}
+          stroke={dark ? "#64715e" : "#b6b2a7"} strokeWidth={0.7} opacity={b.o} />
+      ))}
       <path
         d="M-600 197 Q-100 176 600 206V500H-600Z"
         fill={dark ? "#143940" : "#abd4e2"}
