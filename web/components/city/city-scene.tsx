@@ -373,8 +373,14 @@ export function CityScene({
         preserveDrawingBuffer: true,
         powerPreference: "high-performance",
       }}
+      onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
-        if (mode === "walk" && !world.paused) {
+        // Right-click releases the mouse so the phone can be used.
+        if (e.button === 2) {
+          document.exitPointerLock?.();
+          return;
+        }
+        if (e.button === 0 && mode === "walk" && !world.paused) {
           const canvas = e.target as HTMLCanvasElement;
           canvas.tabIndex = 0;
           canvas.focus();

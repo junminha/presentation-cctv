@@ -660,7 +660,7 @@ export default function Game() {
             <dt>마우스</dt>
             <dd>둘러보기 (화면을 한 번 클릭)</dd>
             <dt>
-              <kbd>Esc</kbd>
+              <kbd>우클릭</kbd>
             </dt>
             <dd>마우스 풀기 · 휴대폰 조작</dd>
             <dt>
