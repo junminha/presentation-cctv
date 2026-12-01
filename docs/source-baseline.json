@@ -1,6 +1,6 @@
 {
   "source_root": "C:\\Users\\user\\Desktop\\ahfzk\\cctv-app",
-  "head": "bc0258cd0ab51020dc42af9d1514c1c7185a66fc",
+  "head": "72bb4b0c729f7b74201def9701bde19f5bf11424",
   "files": [
     {
       "source": "notebook-b\\central-server\\.gitignore",
@@ -295,7 +295,7 @@
     {
       "source": "notebook-b\\admin-web\\app\\globals.css",
       "target": "web\\app\\globals.css",
-      "sha256": "f89fe5c2063e178ce2070e53da0600d4ebbd163b7284ce538287a14a3a06f1d0"
+      "sha256": "9b5be598eefbe137e25bd1a42f9c71048270d35f9c372dc53de2f8d28c9472c9"
     },
     {
       "source": "notebook-b\\admin-web\\app\\layout.tsx",
@@ -310,7 +310,7 @@
     {
       "source": "notebook-b\\admin-web\\components\\chart-map.tsx",
       "target": "web\\components\\chart-map.tsx",
-      "sha256": "3318fbfa7e786e9613f61c73b38169c01c4c7c3151dd9045ad42238f77aaa03b"
+      "sha256": "56063bcf216884dee5a8cd7e4620a54b813c46a53ef334f39dc496dffa3bd594"
     },
     {
       "source": "notebook-b\\admin-web\\components\\console-nav.tsx",
@@ -320,12 +320,12 @@
     {
       "source": "notebook-b\\admin-web\\components\\console-tabs.tsx",
       "target": "web\\components\\console-tabs.tsx",
-      "sha256": "24247c9b443b06a6a3ad82db71c238b9d713c4cd9c607ce3400618e3d8e7b852"
+      "sha256": "49d8c3ea14f73c23e33ed1520640cf91dffc0b2a824dbb38bf8e5506b0c109a9"
     },
     {
       "source": "notebook-b\\admin-web\\components\\console.tsx",
       "target": "web\\components\\console.tsx",
-      "sha256": "de18f9acb87375c0695a60badfe4e0e0eeffd281864c2cc4ac845df7ab6dfbb8"
+      "sha256": "fb353823b13398e8116f720b4d2bb459a5b0a0c2760a1199b0510373ccdcd220"
     },
     {
       "source": "notebook-b\\admin-web\\components\\demo-report-form.tsx",
@@ -335,7 +335,7 @@
     {
       "source": "notebook-b\\admin-web\\components\\dispatch-panel.tsx",
       "target": "web\\components\\dispatch-panel.tsx",
-      "sha256": "10af6b2aed0635b71b60a6f801dd0decd32176da8623cf74372eacc8444c1dd2"
+      "sha256": "727a953c9e803e59f30c1b7fa88678e9eb98e6699392588c803c73f96dfadc70"
     },
     {
       "source": "notebook-b\\admin-web\\components\\evidence-viewer.tsx",
@@ -355,7 +355,7 @@
     {
       "source": "notebook-b\\admin-web\\components\\live-wall.tsx",
       "target": "web\\components\\live-wall.tsx",
-      "sha256": "1856b2dced8381ee32264c6d8908b1ed75246fc18b8bb7083e410b7850bacb0e"
+      "sha256": "d95e3a86903bb2504698f49ee2d63651618bc139a0dff8e23944ec91437ab293"
     },
     {
       "source": "notebook-b\\admin-web\\components\\logout-button.tsx",
@@ -365,27 +365,27 @@
     {
       "source": "notebook-b\\admin-web\\components\\metrics-board.tsx",
       "target": "web\\components\\metrics-board.tsx",
-      "sha256": "53cf663aee06ef73613687ed7884eb10af0c35579df051c679e6ea3e0499a985"
+      "sha256": "c03850c2176b92b57150b0ab261849047415567ae9fdfda4f14153dc12f177a1"
     },
     {
       "source": "notebook-b\\admin-web\\components\\report-guidance.tsx",
       "target": "web\\components\\report-guidance.tsx",
-      "sha256": "ebe3b7ec78fdddbdb5378acca0000dc6da751a353bb3b8ab28471da6e6008b01"
+      "sha256": "c6c199afaeb18037788df2193689337613dbf7003d9e4f20927fb6ca3d2a417c"
     },
     {
       "source": "notebook-b\\admin-web\\components\\report-panel.tsx",
       "target": "web\\components\\report-panel.tsx",
-      "sha256": "d934a00a10e106364576b281884e969b108b99a44b07e9a9b7279188beab92a2"
+      "sha256": "612951ce53054c4a4679fe054a80f7fbbbbc1a85d3ca98b185a4bec55ad0f465"
     },
     {
       "source": "notebook-b\\admin-web\\components\\report-queue.tsx",
       "target": "web\\components\\report-queue.tsx",
-      "sha256": "234df8e78222fa9ab5a6eff9b739583e731b890ebdc9dd0a6bd5e8ed1c599a77"
+      "sha256": "8784fd6568a43d25ba7d0776edc362828e14354bf2946d281e79694b67f08b25"
     },
     {
       "source": "notebook-b\\admin-web\\components\\urgent-banner.tsx",
       "target": "web\\components\\urgent-banner.tsx",
-      "sha256": "d402990e2971b91fcfd9b5d88df01d15ec1724d7e99d78513dc26a34e1dcf864"
+      "sha256": "d6798cef1dd01460588fe8343e17c8347e98b1a89028eb9a748d7d69807e8bd6"
     },
     {
       "source": "notebook-b\\admin-web\\lib\\api.ts",
@@ -395,7 +395,7 @@
     {
       "source": "notebook-b\\admin-web\\lib\\labels.ts",
       "target": "web\\lib\\labels.ts",
-      "sha256": "0799a27431096782cd95f19594aa7e69190adf79facdaa5e1260a0a866047d04"
+      "sha256": "8d7b9fcb58944dbef9591b13e5d184c432127d82b4e8fe648ca11cd31a8ecff8"
     },
     {
       "source": "notebook-b\\admin-web\\lib\\live-log.ts",
@@ -415,7 +415,7 @@
     {
       "source": "notebook-b\\admin-web\\lib\\urgent.ts",
       "target": "web\\lib\\urgent.ts",
-      "sha256": "ec1bc804c893e9b90877440d9f650b0acc97e95c3b4f3d86c94a95fca8446184"
+      "sha256": "adc1e12a517b834ace2dfd6c3d6641fa2d75168ba16038497d105768f2d7d852"
     },
     {
       "source": "notebook-b\\admin-web\\tests\\evidence-proxy.js",
@@ -425,22 +425,22 @@
     {
       "source": "notebook-b\\admin-web\\tests\\evidence-ui.js",
       "target": "web\\tests\\evidence-ui.js",
-      "sha256": "143e2fb63a3cd9534cebf52dcdedcb497da66fff8260ead0243a79cf607c10c4"
+      "sha256": "688ee5b5e078eba0b6a8d9ccd2fd39adc9b2a268349461618a7bba11c410aacf"
     },
     {
       "source": "notebook-b\\admin-web\\tests\\guidance-ui.js",
       "target": "web\\tests\\guidance-ui.js",
-      "sha256": "9660d8782c48be96c219bc9922d09aa3d0e714a0d73d90bb3859623deadc0a26"
+      "sha256": "aff3e6d319552841817d45e73f72c1a8c2c30f8c067c21ca91ed6e21fb521449"
     },
     {
       "source": "notebook-b\\admin-web\\tests\\live-wall-ui.js",
       "target": "web\\tests\\live-wall-ui.js",
-      "sha256": "9db1dcd0be55fd92de7b5dbb8323ce54fdfbad359f07cd9e0ce0b5f065d81d12"
+      "sha256": "78463f53122255f86ee5fae02a98b439302cc234bd92c445f25c3b65072ad199"
     },
     {
       "source": "notebook-b\\admin-web\\tests\\response-ui.js",
       "target": "web\\tests\\response-ui.js",
-      "sha256": "2f444cca74b7db1ef89ae09c566a51a46640fd43987aa623a8d9146309cc1263"
+      "sha256": "1b2fd5269cd3d1e1b8fce9ac1ccf38605f019ee67ccc2e72dfb20d9957753944"
     },
     {
       "source": "notebook-b\\admin-web\\app\\(console)\\layout.tsx",
