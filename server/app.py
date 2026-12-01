@@ -37,7 +37,7 @@ from models import (AnalyzeInput, CameraId, CredentialsInput, DEMO_CAMERA_IDS, L
                     DispatchInput, PreserveInput, RadiusInput, ReportInput, ResponseLogInput, ReviewInput, Username, UtcDatetime, utc)
 from public_catalog import list_cameras as public_cameras
 from store import Store
-from simulation import Pipeline, Worker
+from simulation import Pipeline, Worker, close_targets
 
 ARTIFACT = r'^evidence-0[1-3]\.jpg$'
 TICKET_SECONDS = 30
@@ -372,12 +372,12 @@ def create_app(settings, adapter_http=None, vision=None, intelligence=None):
         with app.state.adapter.world.lock:
             detail = app.state.store.detail(report_id)
             analysis = detail.get('analysis') or {}
-            incident = (analysis.get('decision') or {}).get('linked_incident_id')
+            incidents = close_targets(analysis.get('decision') or {})
             generation = app.state.adapter.world.load()['generation']
             if analysis.get('generation') != generation:
-                incident = None
+                incidents = []
             return app.state.adapter.world.complete_report(app.state.store, report_id,
-                identity['subject'], payload.note, incident, generation)
+                identity['subject'], payload.note, incidents, generation)
 
     @app.get('/api/v1/admin/reports/{report_id}/evidence')
     def evidence_list(report_id: Annotated[str, Path(pattern=r'^[0-9a-f]{32}$')],

@@ -99,7 +99,7 @@ def test_close_rolls_back_report_and_city_together(tmp_path, monkeypatch):
             row["report_id"],
             "tester",
             "",
-            state["incidents"][0]["id"],
+            [state["incidents"][0]["id"]],
             state["generation"],
         )
     assert not (store.detail(row["report_id"]).get("review") or {}).get("closed_at")
@@ -178,7 +178,8 @@ def test_pipeline_window_and_independent_benchmark(tmp_path, monkeypatch):
     unavailable = Pipeline(settings, store, adapter).run(store.claim_job())
     assert unavailable["outcome"] == "RECORDING_UNAVAILABLE"
     assert unavailable["decision"]["linked_incident_id"] is None
-    assert len(requests) == 1
+    # One clip per selected camera; the unavailable run must not request any more.
+    assert len(requests) == len(result["selected_camera_ids"]) > 1
 
 
 def test_two_simultaneous_resets_only_reset_once(tmp_path, monkeypatch):
@@ -312,3 +313,24 @@ def test_late_download_audit_does_not_restore_reset_records(tmp_path):
     world.reset(world.load()["generation"])
     store.audit("evidence_view_requested", "tester", row["report_id"], "old")
     assert store.audit_events(row["report_id"]) == []
+
+
+def test_close_resolves_every_candidate_shown_to_admin(tmp_path):
+    from simulation import close_targets
+    from store import Store
+
+    path = tmp_path / "close.sqlite3"
+    store, world = Store(path), WorldStore(path)
+    state = world.load()
+    a, b = state["incidents"][:2]
+    assert close_targets({"linked_incident_id": None, "nearby": [a, b]}) == [a["id"], b["id"]]
+    assert close_targets({"linked_incident_id": a["id"], "nearby": [a]}) == [a["id"]]
+    assert close_targets({}) == []
+    row = store.create_report(
+        ReportInput(latitude=35, longitude=129), "tester", "reporter", analysis=None
+    )
+    world.complete_report(
+        store, row["report_id"], "tester", "", [a["id"], b["id"]], state["generation"]
+    )
+    status = {e["id"]: e["status"] for e in world.load()["incidents"]}
+    assert status[a["id"]] == status[b["id"]] == "resolved"

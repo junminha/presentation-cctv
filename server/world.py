@@ -264,7 +264,7 @@ class WorldStore:
                 self._persist(db, history=True)
             return copy.deepcopy(self.state)
 
-    def complete_report(self, store, report_id, actor, note, incident_id, generation):
+    def complete_report(self, store, report_id, actor, note, incident_ids, generation):
         with self.lock:
             self.check(generation)
             before = copy.deepcopy(self.state)
@@ -275,7 +275,7 @@ class WorldStore:
                     answer = store.review(
                         report_id, "close", actor, note, connection=db
                     )
-                    if incident_id:
+                    for incident_id in incident_ids:
                         self.resolve(report_id, incident_id, generation, connection=db)
                 return answer
             except BaseException:

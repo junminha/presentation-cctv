@@ -31,8 +31,10 @@
 }
 .report-phone.reporter-app {
   width: 360px;
-  height: calc(100dvh - 125px);
-  max-height: calc(100dvh - 125px);
+  height: 800px;
+  max-height: none;
+  transform: scale(var(--phone-scale, 1));
+  transform-origin: bottom right;
   right: 24px;
   bottom: 55px;
   background: #eaf1ef;
@@ -565,18 +567,6 @@
 }
 .reporter-error {
   color: #b42318;
-}
-@media (max-height: 800px) {
-  .report-phone.reporter-app {
-    width: 340px;
-  }
-  .reporter-hero {
-    height: 230px;
-  }
-  .reporter-sheet {
-    padding: 16px;
-    gap: 14px;
-  }
 }
 .reporter-sent {
   min-height: 100%;

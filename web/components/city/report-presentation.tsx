@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- A saved CCTV frame keeps its original pixels. */
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { bPath, type ReportDetail } from "@/lib/api";
 import { OUTCOME } from "@/lib/labels";
 import {
@@ -38,9 +38,11 @@ export function ReportPresentation({
 }) {
   const { phase, radius, count } = beat;
   const analysis = report?.analysis;
-  const evidence = analysis?.cameras.find(
-    (camera) => camera.focus?.evidence.length,
-  );
+  // Every selected CCTV that caught the scene, shown in turn during "현장 관찰".
+  const evidences =
+    analysis?.cameras.filter((camera) => camera.focus?.evidence.length) ?? [];
+  const [pick, setPick] = useState(0);
+  const evidence = evidences[pick % Math.max(1, evidences.length)];
   const frame = evidence?.focus?.evidence[0];
   const image =
     frame?.path &&
@@ -56,6 +58,11 @@ export function ReportPresentation({
     if (paused) video.pause();
     else void video.play().catch(() => {});
   }, [paused, phase, clip]);
+  useEffect(() => {
+    if (paused || phase !== "observe" || evidences.length < 2) return;
+    const timer = setInterval(() => setPick((value) => value + 1), 5000);
+    return () => clearInterval(timer);
+  }, [paused, phase, evidences.length, pick]);
 
   const message = {
     report: "시민 앱에서 보낸 위치와 내용이 접수됐습니다.",
@@ -188,7 +195,22 @@ export function ReportPresentation({
           )}
           <figcaption>
             <b>{evidence?.camera_id}</b>
-            <span>신고 시각의 가상 CCTV 구간</span>
+            {evidences.length > 1 ? (
+              <span className="evidence-picks">
+                {evidences.map((camera, index) => (
+                  <button
+                    key={camera.camera_id}
+                    type="button"
+                    aria-pressed={camera === evidence}
+                    onClick={() => setPick(index)}
+                  >
+                    {camera.camera_id}
+                  </button>
+                ))}
+              </span>
+            ) : (
+              <span>신고 시각의 가상 CCTV 구간</span>
+            )}
           </figcaption>
         </figure>
       )}

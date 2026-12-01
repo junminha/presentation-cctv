@@ -27,7 +27,7 @@ export function bindDemoAnalysis(analysis: Analysis | null): Analysis | null {
   if (!analysis?.decision || analysis.decision.linked_incident_id)
     return analysis;
   const note =
-    "연결된 도시 사건 없음 · 이 신고의 종결은 다른 현장을 변경하지 않습니다.";
+    "자동 연결된 사건 없음 · 종결하면 분석에 나온 후보 사건이 모두 해결됩니다.";
   return {
     ...analysis,
     warnings: analysis.warnings.includes(note)

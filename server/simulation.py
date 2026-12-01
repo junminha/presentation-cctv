@@ -86,6 +86,12 @@ def decide(report, captures, world):
     )
 
 
+def close_targets(decision):
+    """Closing means the admin handled the scene shown to them: the linked incident plus every candidate."""
+    ids = [decision.get("linked_incident_id")] + [e["id"] for e in decision.get("nearby") or []]
+    return list(dict.fromkeys(i for i in ids if i))
+
+
 def sample_camera(camera, timeline, targets):
     began = time.perf_counter()
     observations, seen = [], set()

@@ -108,7 +108,9 @@ function Glyph({ name, size = 22 }: { name: string; size?: number }) {
 const status = (r: ReportSummary) =>
   r.review?.closed_at
     ? "처리 완료"
-    : r.job.state === "completed"
+    : r.review?.confirmed_at
+      ? "담당자 확인"
+      : r.job.state === "completed"
       ? "확인 대기"
       : r.job.state === "failed"
         ? "확인 필요"
@@ -132,6 +134,17 @@ function readPreferences() {
   }
 }
 export function ReporterPhone(p: Props) {
+  // The phone is laid out at 360×800 and scaled as a whole, so fullscreen keeps its proportions.
+  useEffect(() => {
+    const fit = () =>
+      document.documentElement.style.setProperty(
+        "--phone-scale",
+        String(Math.min((innerHeight - 125) / 800, (innerWidth * 0.4) / 360)),
+      );
+    fit();
+    addEventListener("resize", fit);
+    return () => removeEventListener("resize", fit);
+  }, []);
   const [open, setOpen] = useState(false),
     [emergency, setEmergency] = useState(false);
   const [captureKinds, setCaptureKinds] = useState(
@@ -177,7 +190,13 @@ export function ReporterPhone(p: Props) {
     return () => {
       active = false;
     };
-  }, [p.tab, inspected?.report_id, live?.job.state, live?.review?.closed_at]);
+  }, [
+    p.tab,
+    inspected?.report_id,
+    live?.job.state,
+    live?.review?.confirmed_at,
+    live?.review?.closed_at,
+  ]);
   const captureOptions = [
     {
       kind: "image",
@@ -602,6 +621,7 @@ export function ReporterPhone(p: Props) {
                           key={step}
                           className={
                             viewed.review?.closed_at ||
+                            (i < 3 && viewed.review?.confirmed_at) ||
                             (i < 2 && viewed.job.state === "completed")
                               ? "done"
                               : ""

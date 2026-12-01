@@ -312,6 +312,54 @@ def build_layout(zones):
                     accent=rng.randrange(4),
                 )
             )
+    # A second camera per block, so most incidents are seen from two angles. Placed after the
+    # buildings so the rng sequence (and the existing city) stays unchanged.
+    def inside(x, z, margin):
+        for b in city["buildings"]:
+            c, s = math.cos(b["rotation"]), math.sin(b["rotation"])
+            dx, dz = x - b["x"], z - b["z"]
+            if abs(c * dx - s * dz) < b["w"] / 2 + margin and abs(s * dx + c * dz) < b["d"] / 2 + margin:
+                return True
+        return False
+
+    def clear(p, q):
+        steps = int(math.dist(p, q) * 2)
+        return not any(inside(p[0] + (q[0] - p[0]) * t / steps, p[1] + (q[1] - p[1]) * t / steps, 0)
+                       for t in range(1, steps))
+
+    for i in range(20):
+        col, row = divmod(i, 4)
+        ax, az = (col - 2) * 78 - 23, (row - 1.5) * 78 - 24
+        targets = [(a["x"], a["z"]) for a in city["anchors"] if a["cell"] == i]
+        # Opposite side of the existing camera (south-west) first, then sweep both ways.
+        for turn in (0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100):
+            angle = math.radians(24 + turn)
+            for reach in (26, 32, 22, 38):
+                x, z = ax + reach * math.sin(angle), az - reach * math.cos(angle)
+                if inside(x, z, 2) or any(math.hypot(x - c["x"], z - c["z"]) < 15 for c in city["cameras"]):
+                    continue
+                if all(clear((x, z), t) for t in targets):
+                    break
+            else:
+                continue
+            break
+        else:
+            raise SystemExit(f"no second camera spot for cell {i}")
+        city["cameras"].append(
+            dict(
+                id=f"cam-{i+21:02d}",
+                name=f"{zones[col]} {row+5}번 CCTV",
+                zone=zones[col],
+                x=round(x, 2),
+                y=7,
+                z=round(z, 2),
+                yaw=math.atan2(ax - x, az - z),
+                pitch=-0.18,
+                fov=85,
+                range=160,
+            )
+        )
+        rays += [((x, z), t) for t in targets]
     # Street greenery follows individual plots; parks use clustered trees.
     for park in city["parks"]:
         if park["kind"] == "park":
