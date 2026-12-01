@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
+import city from "../../../shared/city.json";
 import { CityScene } from "./city-scene";
 import { ReportPresentation } from "./report-presentation";
 import { reportStory } from "./report-storyboard";
@@ -45,6 +46,13 @@ function Icon({ name }: { name: string }) {
   );
 }
 type Shot = { capture_id: string; kind: string; preview: string };
+// Nearest neighborhood block, the same naming the reporter phone uses.
+function zoneAt(x: number, z: number) {
+  return city.blocks.reduce((a, b) =>
+    Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a,
+  ).zone;
+}
+
 export default function Game() {
   const [world, setWorld] = useState<World | null>(null),
     [error, setError] = useState(""),
@@ -597,19 +605,22 @@ export default function Game() {
         />
       </div>
       <header className="game-topbar">
-        <div className="game-wordmark">
-          <span className="brand-compass">S</span>SafeLink
-          <span>해온동 도시 탐험</span>
-        </div>
-        <div className="game-tools">
-          <span className="world-time">
-            {world.paused ? "도시 일시정지" : "가상 도시 시연"}
+        <div className="game-place">
+          <div className="game-wordmark">
+            <span className="brand-compass">S</span>SafeLink
+          </div>
+          {/* Styled after a Korean road-name plate: where the walker is now. */}
+          <span className="place-sign" aria-label={`현재 위치 해온동 ${zoneAt(world.player.x, world.player.z)}`}>
+            해온동 <b>{zoneAt(world.player.x, world.player.z)}</b>
           </span>
+          {world.paused && <span className="paused-flag">일시정지</span>}
+        </div>
+        <nav className="game-tools" aria-label="도시 탐험 메뉴">
           <a href="/admin" target="_blank" rel="noreferrer">
-            관리자 화면
+            관리자 화면 <span aria-hidden="true">↗</span>
           </a>
           <a href="/admin/live" target="_blank" rel="noreferrer">
-            분석 로그
+            분석 로그 <span aria-hidden="true">↗</span>
           </a>
           <button
             onClick={() => {
@@ -620,34 +631,41 @@ export default function Game() {
             {overview ? "거리로 돌아가기" : "전체 도시 보기"}
           </button>
           <button
-            aria-label="설정"
             onClick={() => {
               document.exitPointerLock?.();
               setSettingsOpen(true);
             }}
           >
-            <Icon name="settings" />
+            <Icon name="settings" /> 설정
           </button>
-        </div>
+        </nav>
       </header>
       {!presentation && !mapOpen && world.settings.help && (
-        <aside className="explore-hint">
-          <span className="eyebrow">시민의 눈으로, 도시를 살피다</span>
-          <h1>
-            일상 속 문제를
-            <br />
-            발견해 주세요.
-          </h1>
-          <p>
-            길을 따라 걸으며 주변을 살펴보세요.
-            <br />
-            발견한 장면은 오른쪽 휴대폰으로 신고할 수 있습니다.
-          </p>
-          <div className="key-guide">
-            <kbd>W A S D</kbd> 이동 <kbd>마우스</kbd> 둘러보기
-            <br />
-            <kbd>Esc</kbd> 휴대폰 조작 <kbd>M</kbd> 지도 <kbd>V</kbd> 시점
-          </div>
+        <aside className="explore-hint" aria-label="조작 안내">
+          <p>거리를 걸으며 문제를 찾고, 오른쪽 휴대폰으로 신고하세요.</p>
+          <dl>
+            <dt>
+              <kbd>W</kbd>
+              <kbd>A</kbd>
+              <kbd>S</kbd>
+              <kbd>D</kbd>
+            </dt>
+            <dd>걷기</dd>
+            <dt>마우스</dt>
+            <dd>둘러보기 (화면을 한 번 클릭)</dd>
+            <dt>
+              <kbd>Esc</kbd>
+            </dt>
+            <dd>마우스 풀기 · 휴대폰 조작</dd>
+            <dt>
+              <kbd>M</kbd>
+            </dt>
+            <dd>지도</dd>
+            <dt>
+              <kbd>V</kbd>
+            </dt>
+            <dd>1인칭 · 3인칭 전환</dd>
+          </dl>
         </aside>
       )}
       {!presentation && (
@@ -671,7 +689,7 @@ export default function Game() {
               setMapOpen(true);
             }}
           >
-            <Icon name="map" /> 지도 열기 <kbd>M</kbd>
+            <Icon name="map" /> 지도 크게 보기 <kbd>M</kbd>
           </button>
         </aside>
       )}
@@ -728,11 +746,8 @@ export default function Game() {
         notice={notice}
       />
       <footer className="game-footer">
-        <span>
-          <i /> 해온동 · 생활안전 시연
-        </span>
-        <span>도시를 클릭해 둘러보기 · Esc로 마우스 해제</span>
-        <span>신고 {reports.length}건</span>
+        <span>가상 도시 시연 · 실제 장소와 사람이 아닙니다</span>
+        <span>접수된 신고 {reports.length}건</span>
       </footer>
       {mapOpen && (
         <div className="game-modal-shade">
@@ -743,12 +758,7 @@ export default function Game() {
             aria-label="도시 지도"
           >
             <header>
-              <div>
-                <span className="eyebrow">HAEON NEIGHBORHOOD</span>
-                <h2>
-                  {pickLocation ? "신고 위치를 선택하세요" : "해온동 지도"}
-                </h2>
-              </div>
+              <h2>{pickLocation ? "신고 위치를 선택하세요" : "해온동 지도"}</h2>
               <button
                 onClick={() => {
                   setMapOpen(false);
@@ -799,10 +809,7 @@ export default function Game() {
             aria-label="시연 설정"
           >
             <header>
-              <div>
-                <span className="eyebrow">도시 탐험</span>
-                <h2>설정</h2>
-              </div>
+              <h2>설정</h2>
               <button onClick={() => setSettingsOpen(false)}>닫기</button>
             </header>
             <button

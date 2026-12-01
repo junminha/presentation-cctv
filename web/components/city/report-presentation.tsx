@@ -101,12 +101,11 @@ export function ReportPresentation({
         aria-live="polite"
       >
         <div className="storyboard-heading">
-          <span className="eyebrow">신고가 고르는 CCTV</span>
+          <h2 data-stage={phase}>{beat.label}</h2>
           <button className="quiet-button" onClick={onSkip}>
             연출 건너뛰기
           </button>
         </div>
-        <h2 data-stage={phase}>{beat.label}</h2>
         <p className="storyboard-message">{message}</p>
         {waiting && (
           <p className="storyboard-wait" role="status">
