@@ -23,6 +23,8 @@ export type CityMapProps = {
   dark?: boolean;
   followPlayer?: boolean;
   centerPin?: boolean;
+  // Only the 3D city (the mini map): no panning into the drawn surroundings.
+  cityOnly?: boolean;
 };
 
 export const CityMap = dynamic<CityMapProps>(

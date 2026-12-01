@@ -676,6 +676,7 @@ export default function Game() {
       {world.settings.minimap && !mapOpen && !presentation && (
         <aside className="mini-map">
           <CityMap
+            cityOnly
             player={world.player}
             cameras={world.cameras}
             points={reports.map((r) => {

@@ -29,16 +29,16 @@ const CITY_BOUNDS: LatLngBoundsExpression = [
   [210, 250],
 ];
 const ART_BOUNDS: LatLngBoundsExpression = [
-  [-500, -600],
-  [500, 600],
+  [-650, -800],
+  [650, 800],
 ];
-// How far the map may pan and zoom out: the city plus a ring of its drawn surroundings.
+// How far the map may pan: the drawn surroundings. Zooming out stops at the 3D city (CITY_BOUNDS).
 const VIEW_LIMIT: LatLngBoundsExpression = [
   [-SURROUND_LIMIT.z1, SURROUND_LIMIT.x0],
   [-SURROUND_LIMIT.z0, SURROUND_LIMIT.x1],
 ];
 const OVERLAY = {
-  viewBox: "-600 -500 1200 1000",
+  viewBox: "-800 -650 1600 1300",
   role: "img",
   "aria-label": "해온동 도시 지도",
 };
@@ -82,14 +82,21 @@ function MapBehavior({
   useEffect(() => {
     const container = map.getContainer();
     // Zooming out stops once the drawn surroundings fill the view.
-    const limitZoom = () => map.setMinZoom(map.getBoundsZoom(VIEW_LIMIT, true));
+    // Zooming out stops once the whole 3D city fits; map labels keep one on-screen size at any zoom.
+    const limitZoom = () => map.setMinZoom(map.getBoundsZoom(CITY_BOUNDS, false));
+    const scaleLabels = () => container.style.setProperty("--map-unit", String(2 ** map.getZoom()));
     limitZoom();
+    scaleLabels();
+    map.on("zoomend", scaleLabels);
     const observer = new ResizeObserver(() => {
       map.invalidateSize({ pan: false });
       limitZoom();
     });
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      map.off("zoomend", scaleLabels);
+    };
   }, [map]);
 
   useEffect(() => {
@@ -246,7 +253,7 @@ function MapView(props: CityMapProps) {
         zoomDelta={0.5}
         minZoom={-5}
         maxZoom={4}
-        maxBounds={VIEW_LIMIT}
+        maxBounds={props.cityOnly ? CITY_BOUNDS : VIEW_LIMIT}
         maxBoundsViscosity={1}
         zoomControl={false}
         attributionControl={false}
