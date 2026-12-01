@@ -35,14 +35,23 @@ def decide(report, captures, world):
         for e in world["incidents"]
         if e["status"] == "active" and (e in nearby or e["id"] in photos)
     ]
-    warnings, linked = [], None
+    warnings, linked, group = [], None, []
     if captures and not photos:
         warnings.append("첨부 사진에 확인 가능한 사건 장면이 보이지 않습니다.")
     photo_events = [e for e in active if e["id"] in photos]
     matching = [e for e in (photo_events if photos else active) if e["type"] == claimed]
-    if len(photo_events) > 1:
-        case = "AMBIGUOUS"
-        warnings.append("첨부 사진에 여러 장면이 있어 사건을 확정하지 않았습니다.")
+    # The report does not single out one scene but several were detected: they all belong to this report.
+    several = (
+        matching if claimed and len(matching) > 1
+        else photo_events if len(photo_events) > 1 and not matching
+        else active if not claimed and len(active) > 1
+        else []
+    )
+    if several:
+        group, case = [e["id"] for e in several], "MULTIPLE"
+        warnings.append(
+            f"신고 설명만으로 상황을 하나로 정할 수 없어, 감지된 상황 {len(several)}건을 이 신고 하나로 함께 처리합니다."
+        )
     elif claimed and len(matching) == 1:
         linked, case = matching[0]["id"], "MATCH"
     elif not text and len(photo_events) == 1:
@@ -64,18 +73,17 @@ def decide(report, captures, world):
         warnings.append(
             "위치에서 관찰 장면을 찾았습니다. 신고 유형과 사건 연결은 담당자 확인이 필요합니다."
         )
-    elif len(active) > 1:
-        case = "AMBIGUOUS"
-        warnings.append("여러 장면이 있어 사건을 확정하지 않았습니다.")
     else:
         case = "NO_EVIDENCE"
         warnings.append("신고 내용과 자료만으로 사건을 특정하지 못했습니다.")
-    observed = photo_events or active
+    observed = several or photo_events or active
+    group = group or ([linked] if linked else [])
     return dict(
         case=case,
-        claimed_type=claimed or "OTHER",
+        claimed_type=claimed or (several[0]["type"] if several else "OTHER"),
         observed_types=[e["type"] for e in observed],
-        linked_incident_id=linked,
+        linked_incident_id=group[0] if group else None,
+        linked_incident_ids=group,
         capture_findings=[
             SCENARIO[e["type"]]["finding"]
             for e in world["incidents"]
@@ -88,7 +96,9 @@ def decide(report, captures, world):
 
 def close_targets(decision):
     """Closing means the admin handled the scene shown to them: the linked incident plus every candidate."""
-    ids = [decision.get("linked_incident_id")] + [e["id"] for e in decision.get("nearby") or []]
+    ids = [decision.get("linked_incident_id"), *(decision.get("linked_incident_ids") or [])] + [
+        e["id"] for e in decision.get("nearby") or []
+    ]
     return list(dict.fromkeys(i for i in ids if i))
 
 
@@ -245,8 +255,10 @@ class Pipeline:
         stage("CLASSIFIED", 0.12)
         self.adapter.sync_store(self.store)
         base, attempts, found = report["radius_m"], [], []
-        linked = decision["linked_incident_id"]
-        targets = {linked} if linked else {e["id"] for e in decision["nearby"]}
+        linked = decision.get("linked_incident_ids") or (
+            [decision["linked_incident_id"]] if decision["linked_incident_id"] else []
+        )
+        targets = set(linked) if linked else {e["id"] for e in decision["nearby"]}
         for step in range(params.get("expand_steps", 2) + 1):
             radius = base + step * 100
             found = candidates({**report, "radius_m": radius}, scene)
@@ -334,9 +346,15 @@ class Pipeline:
                 )
             )
         result["cameras"].sort(key=lambda r: -r["rank_score"])
-        selected = [r for r in result["cameras"] if r["event_score"] > 0][
-            : params["top_k"]
-        ]
+        # Every grouped scene gets its best camera first, then the next-ranked cameras fill up to top_k.
+        seeing = [r for r in result["cameras"] if r["event_score"] > 0]
+        selected, covered = [], set()
+        for row in seeing:
+            if row["_seen"] - covered:
+                selected.append(row)
+                covered |= row["_seen"]
+        selected += [r for r in seeing if r not in selected][: max(0, params["top_k"] - len(selected))]
+        selected.sort(key=lambda r: -r["rank_score"])
         if params["mode"] in ("all", "benchmark"):
             independently_ranked = []
             for row in result["cameras"]:
@@ -460,8 +478,9 @@ class Pipeline:
             with self.world.lock:
                 self.world.check(generation)
                 self.store.update_job(job["id"], "FOCUSED_ANALYSIS", 0.6 + 0.3 * done / len(selected))
-        if decision["linked_incident_id"] not in selected_seen:
-            decision["linked_incident_id"] = None
+        kept = [i for i in decision.get("linked_incident_ids") or [] if i in selected_seen]
+        decision["linked_incident_ids"] = kept
+        decision["linked_incident_id"] = kept[0] if kept else None
         for row in result["cameras"]:
             row.pop("_seen", None)
         stage("SUMMARIZING", 0.9)

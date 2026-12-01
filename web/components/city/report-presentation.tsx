@@ -88,7 +88,7 @@ export function ReportPresentation({
         ? clipsTotal
         : 0;
   const waiting =
-    phase === "focus" && analysing && clipsTotal > 0
+    (phase === "focus" || phase === "observe") && analysing && clipsTotal > 0
       ? clipsDone < clipsTotal
         ? `선정 CCTV 증거 영상 저장 중 · ${clipsDone}/${clipsTotal}대 완료`
         : "증거 영상 저장 완료 · 결과 정리 중"

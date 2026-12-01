@@ -983,3 +983,6 @@ kbd {
 .map-label-place { font-size: calc(15px / var(--map-unit, 1)); stroke-width: calc(4px / var(--map-unit, 1)); }
 .mini-map .map-label-street, .mini-map .map-label-main, .mini-map .map-label-area { display: none; }
 .mini-map .map-label-place { font-size: calc(10px / var(--map-unit, 1)); }
+/* Video and photo layers are opaque by nature; a hair of transparency keeps the browser from dropping
+   (and misplacing) the 3D view under them during "현장 관찰". */
+.storyboard-feed video, .storyboard-feed img { opacity: 0.995; }

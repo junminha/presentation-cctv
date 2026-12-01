@@ -226,13 +226,14 @@ export default function Game() {
     };
   }, [mapOpen, settingsOpen]);
   useEffect(() => {
-    if (!presentation || world?.paused) return;
+    // A beat's clock starts once its data is in (현장 관찰 waits here for the saved clips).
+    if (!presentation || world?.paused || !beat.ready) return;
     const timer = setInterval(
       () => setElapsed((v) => Math.min(v + 0.25, beat.seconds)),
       250,
     );
     return () => clearInterval(timer);
-  }, [presentation, world?.paused, beat.seconds]);
+  }, [presentation, world?.paused, beat.seconds, beat.ready]);
   const finishPresentation = useCallback(() => {
     const next = presentationQueue.current.shift();
     setQueuedCount(presentationQueue.current.length);
@@ -248,7 +249,8 @@ export default function Game() {
     if (!presentation || world?.paused || elapsed < beat.seconds) return;
     const advance = window.setTimeout(() => {
       if (beat.phase === "observe") finishPresentation();
-      else if (nextBeatReady) {
+      // The CCTV focus animation ends on time however many cameras were chosen; observe then waits for results.
+      else if (nextBeatReady || beat.phase === "focus") {
         setStoryStep((step) => step + 1);
         setElapsed(0);
       }
@@ -587,7 +589,11 @@ export default function Game() {
     feed: channels.length
       ? {
           channels,
-          fps: scanning ? storyboard.sampleFps : storyboard.focusFps,
+          // Every channel gets shown within the beat, however many there are.
+          fps: Math.max(
+            scanning ? storyboard.sampleFps : storyboard.focusFps,
+            channels.length / beat.seconds,
+          ),
           output: feedCanvas,
         }
       : undefined,

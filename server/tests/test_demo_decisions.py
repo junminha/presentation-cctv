@@ -64,7 +64,7 @@ def test_photo_of_fallen_person_ignores_distant_bench_in_background():
     assert result["observed_types"] == ["FALL_SUSPECTED"]
 
 
-def test_photo_of_two_equally_prominent_incidents_stays_ambiguous():
+def test_photo_of_two_scenes_without_description_groups_both_into_the_report():
     person = incident("person", "FALL_SUSPECTED", -187, 1)
     bench = incident("bench", "VANDALISM", -183, 1)
     world = {"incidents": [bench, person]}
@@ -76,8 +76,18 @@ def test_photo_of_two_equally_prominent_incidents_stays_ambiguous():
     result = decide(report_at(person, ""), [{"visible": subjects}], world)
 
     assert set(subjects) == {"bench", "person"}
-    assert result["case"] == "AMBIGUOUS"
-    assert result["linked_incident_id"] is None
+    assert result["case"] == "MULTIPLE"
+    assert set(result["linked_incident_ids"]) == {"bench", "person"}
+    assert result["linked_incident_id"] in {"bench", "person"}
+
+
+def test_text_matching_two_nearby_scenes_groups_both():
+    one = incident("one", "FALL_SUSPECTED", -187, 1)
+    two = incident("two", "FALL_SUSPECTED", -170, 1)
+    result = decide(report_at(one, "사람이 쓰러져 있어요"), [], {"incidents": [one, two]})
+
+    assert result["case"] == "MULTIPLE"
+    assert set(result["linked_incident_ids"]) == {"one", "two"}
 
 
 def test_conflicting_photo_does_not_resolve_the_claimed_nearby_incident():
